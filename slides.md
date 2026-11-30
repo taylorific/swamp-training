@@ -10077,6 +10077,249 @@ slides.
 
 ---
 layout: section
+routeAlias: where-swamp-came-from
+---
+
+<div class="phase-badge">Beyond the three phases</div>
+
+# Where Swamp Came From
+
+<!--
+How System Initiative's AI agent turned into swamp, from SI's MCP server (July 2025) to swamp's
+skills (January 2026), set against Claude's releases.
+
+Sources: commit history of systeminit/si, systeminit/si-ai-agent and swamp-club/swamp; the
+Swamp Club Discord (January–February 2026); Anthropic's release notes. Dates are commit or
+announcement dates.
+-->
+
+---
+hideInToc: true
+class: compact-table
+---
+
+# Why does swamp teach the agent with skills, not an MCP server?
+
+Because System Initiative tried the server first. In seven months its agent went through four
+phases:
+
+| Phase | When | The agent talks to | What it knows comes from |
+| --- | --- | --- | --- |
+| **1. MCP first** | Jul–Aug 2025 | SI's MCP server | One `CLAUDE.md`, about 30 KB |
+| **2. AI Native** | Aug 27 – Dec 2025 | The same server, later bundled into the `si` CLI | The same file, still growing |
+| **3. Skills** | Jan 2, 2026 | The same server | A short `CLAUDE.md` plus one skill per cloud |
+| **4. Swamp** | Jan 28, 2026 on | The `swamp` CLI and files in the repo | Swamp skills, loaded when needed |
+
+Each step moved knowledge out of a remote server and one giant prompt, into small instructions
+the agent loads only when it needs them, and into files it can read and write itself.
+
+<!--
+The short version, before the timeline. Phases 1–3 happen inside System Initiative; phase 4 is
+the new repo. The skills arrived in SI first, as a fix for context size, while the agent still
+went through MCP. Swamp kept the skills and dropped the server.
+-->
+
+---
+hideInToc: true
+class: compact-table
+---
+
+# Nov 2024 – Oct 2025: SI builds on MCP
+
+| Claude | When | System Initiative |
+| ---: | :---: | --- |
+| **Nov 25** MCP introduced | Nov 2024 | A visual, multiplayer canvas; no agent yet |
+| **Feb 24** Claude Code preview, with Claude 3.7 Sonnet<br>**May 22** Claude 4; Claude Code generally available | Feb – May 2025 | |
+| **Aug 5** Opus 4.1 | Jul – Aug 2025 | **Jul 29** `si-mcp-server` (Adam)<br>**Aug 4** `si-ai-agent`: Claude Code + `CLAUDE.md` + MCP<br>**Aug 27** “AI Native” platform launch |
+| **Sep 29** Sonnet 4.5<br>**Oct 15** Haiku 4.5<br>**Oct 16** Agent Skills | Sep – Oct 2025 | **Sep 25** Claude may define schemas and functions<br>**Oct 28** Which agent MCP tools cover AWS? |
+
+<!--
+Claude dates are from Anthropic's release notes and announcements. SI dates are commit dates:
+- Jul 29: Adam Jacob, "feature: si-mcp-server" (change sets, components, functions, actions,
+  AWS schemas).
+- Aug 4: Adam creates systeminit/si-ai-agent, "Claude Code integration for working with System
+  Initiative".
+- Sep 25: John Keiser, "Allow Claude to define asset functions, categories, etc."
+- Oct 28: Wendy Bujalski's research spike mapping which AI agent MCP tools have AWS coverage.
+SI built on MCP eight months after MCP launched, and two months after Claude Code went GA.
+-->
+
+---
+hideInToc: true
+class: compact-table
+---
+
+# Nov 2025 – Feb 2026: skills, then swamp
+
+| Claude | When | System Initiative and swamp |
+| ---: | :---: | --- |
+| **Nov 24** Opus 4.5 | Nov 2025 | **Nov 21** `si ai-agent init` and `start` (Paul) |
+| **Dec 18** Skills become an open standard | Dec 2025 | **Dec 19** `si ai-agent` adds Cursor |
+| | Jan 2026 | **Jan 2** One `CLAUDE.md` split into skills (Paul)<br>**Jan 12** GCP skill (Wendy)<br>**Jan 28** Swamp's first commit (Adam)<br>**Jan 29** First swamp skills (Adam) |
+| **Feb 5** Opus 4.6<br>**Feb 17** Sonnet 4.6 | Feb 2026 | **Feb 6** SI's hosted service shuts down<br>**Feb 13** Swamp goes public<br>**Feb 26** Extensions: push and pull |
+
+<!--
+- Jan 2: Paul Stack, "feat(si): Implement Multi-File Context System for AI Coding Tools".
+- Jan 28–29: swamp's first commit, then PRs #31–#33 (the swamp-workflow and github-pr skills).
+- Feb 6: the shutdown date the team gave in Discord. Feb 13: keeb posts swamp.club. Feb 26: Paul
+  announces `swamp extension push` and `pull`.
+-->
+
+---
+hideInToc: true
+---
+
+# How did SI first connect Claude to its platform?
+
+Through an MCP server, and one long prompt.
+
+- **Jul 29, 2025:** Adam adds `si-mcp-server`: change sets, components, functions, actions, and
+  AWS schemas.
+- **Aug 4:** the `si-ai-agent` repo packages Claude Code with one big `CLAUDE.md` and the MCP
+  server in Docker.
+- **Aug 14–27:** hints pile up in that file: IAM, the AWS account schema, “check your work”.
+
+> The only way to interact with System Initiative is through the system-initiative MCP server.
+
+<div class="text-xs opacity-70 mt-1">
+
+`CLAUDE.md` in [systeminit/si-ai-agent](https://github.com/systeminit/si-ai-agent) (archived)
+
+</div>
+
+<!--
+Claude Code was already the harness. SI supplied tools and one prompt that told the agent to use
+nothing else: "every question they ask you is intended to be resolved through interacting with the
+MCP server (rather than using file tools, etc.)". The file was about 30 KB by the time the repo
+was archived in December 2025. Contributors: Adam Jacob, Paul Stack, John Watson (IAM), John Keiser
+("Ask Claude to check for failures").
+-->
+
+---
+hideInToc: true
+---
+
+# What did the August 27 “AI Native” launch change?
+
+The pitch, more than the plumbing: Claude plus a digital twin.
+
+- **Aug 27, 2025:** SI launches what it calls the first AI Native infrastructure automation
+  platform. The agent proposes change sets against a 1:1 digital twin; nothing touches production
+  without approval.
+- **Through the fall:** the context keeps growing: Hetzner, Azure, more AWS rules, all in one file.
+- **Nov 21:** Paul folds the MCP server into the `si` CLI. `si ai-agent init` writes `.mcp.json` and
+  `CLAUDE.md`; `si ai-agent start` launches Claude. **Dec 19:** Cursor too.
+
+> When users exit Claude, everything stops automatically. Single binary, zero configuration
+> complexity.
+
+<div class="text-xs opacity-70 mt-1">
+
+Paul Stack, “AI Agent Integration for SI CLI”, systeminit/si, 21 Nov 2025
+
+</div>
+
+<!--
+The work shifted from the API to packaging context for the agent. Launch coverage: BusinessWire
+(27 Aug 2025) and InfoQ (9 Sep 2025), which quotes Adam: "Starting today, the way you will build
+infrastructure automation is AI Native. You'll prompt the agent..."
+-->
+
+---
+hideInToc: true
+class: compact-table
+---
+
+# Why did SI split its `CLAUDE.md` into skills?
+
+Because the agent loaded all of it, every time. On **Jan 2, 2026** Paul replaced the ~27 KB
+context file with a common file plus one file per cloud (AWS, Azure, Google, Hetzner,
+DigitalOcean):
+
+| Tool | How it gets the per-cloud docs |
+| --- | --- |
+| Claude Code | `.claude/skills/<provider>-infrastructure/SKILL.md`: metadata, then instructions, then resources |
+| Codex, Cursor, OpenCode | `AGENTS.md` or `.cursorrules`, plus `docs/providers/` the agent reads when asked |
+
+> Loaded entire context into memory at startup regardless of what was needed
+
+<div class="text-xs opacity-70 mt-1">
+
+Paul Stack, “Implement Multi-File Context System for AI Coding Tools”, systeminit/si, 2 Jan 2026
+
+</div>
+
+<!--
+Eleven weeks after Anthropic launched Agent Skills (16 Oct 2025) and two weeks after Skills became
+an open standard (18 Dec 2025). Victor Bustamante then refined the Azure skill (6 Jan) and Wendy
+Bujalski added GCP (12 Jan). The skills still told the agent to go through the MCP server: in SI,
+skills were a fix for context size, not a new interface.
+-->
+
+---
+hideInToc: true
+class: compact-table
+---
+
+# What did swamp keep, and what did it drop?
+
+It kept the skills and dropped the server.
+
+| | SI's AI agent (Aug 2025) | Swamp (Feb 2026) |
+| --- | --- | --- |
+| The agent talks to | MCP tools over SI's hosted API | The `swamp` CLI and files in the repo |
+| What it knows | One ~30 KB `CLAUDE.md` | Skills, loaded when relevant |
+| New capabilities | SI adds schemas | The agent writes TypeScript extensions |
+| State lives in | SI's hosted graph | `.swamp/` data, in git if you choose |
+| Agents | Claude Code (Cursor from December) | Claude Code, Cursor, Codex, OpenCode |
+
+> it's skills all the way down
+>
+> Mcp? Who needs that
+
+<div class="text-xs opacity-70 mt-1">
+
+keeb on the swamp Discord, 29 Jan and 16 Feb 2026
+
+</div>
+
+<!--
+What pushed it: on 23 Jan a user hit repeated SI MCP errors when Claude set list fields ("Structured
+content does not match the tool's output schema"). On 27 Jan Adam floated "an agent that is working
+with files in a git repository" and a powerful CLI. Swamp's first commit was 28 Jan; that night
+design/agent.md said "The primary method for working with swamp is through an AI agent. Each
+repository will have skills dedicated to working with swamp, through the cli". Adam wrote the first
+skills on 29 Jan (PRs #31–#33).
+-->
+
+---
+hideInToc: true
+---
+
+# What does the timing say?
+
+| | |
+| --- | --- |
+| **8 months** | MCP's launch (Nov 2024) to SI's MCP server (Jul 2025), two months after Claude Code went GA |
+| **11 weeks** | Agent Skills (Oct 16) to SI's first skills (Jan 2), two weeks after the open standard |
+| **26 days** | SI's skills commit (Jan 2) to swamp's first commit (Jan 28) |
+| **Feb 2026** | Opus 4.6 (Feb 5) lands between swamp's start and its public launch (Feb 13) |
+
+<div class="text-sm opacity-70 mt-4">
+
+The dates line up; the commits don't say a release caused a change. Adam dates his own “AI
+maximalist” turn to late January or early February 2026.
+
+</div>
+
+<!--
+Adam on RedMonk, "Absolute AI Maximalist": before, "No, it doesn't do anything useful. Never.";
+then, in "late January, early February", a group of technologists had "the same experience roughly
+at the same time": "no, it can work now".
+-->
+
+---
+layout: section
 routeAlias: how-swamp-is-built
 ---
 
