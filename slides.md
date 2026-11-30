@@ -10319,6 +10319,54 @@ at the same time": "no, it can work now".
 -->
 
 ---
+hideInToc: true
+routeAlias: serve-mcp
+class: compact-table
+---
+
+# Did swamp ever take the MCP server back?
+
+In November 2026 `swamp serve` began answering MCP at `/mcp`
+([#5247](https://swamp-club.com/lab/5247)), but only as a narrow door from outside. Guess first: what can a chat app do through
+that door?
+
+<v-click>
+
+<div class="text-sm">
+
+| | SI's MCP server (2025) | `swamp serve` at `/mcp` (Nov 2026) |
+| --- | --- | --- |
+| **Who calls the MCP server** | The coding agent, for everything | Chat and coding apps that can't run the CLI: Claude, ChatGPT, Gemini |
+| **What callers can do** | Create and update components, apply change sets | Read only: `health`, workflow search, workflow get |
+| **Turned on** | The only way in | Off until the operator turns `/mcp` on; refused under `--auth-mode none` |
+| **Who the caller acts as** | — | The member, with the serve token they already have: same grants, rate limits and audit |
+| **How the agent learns swamp** | MCP tools and one `CLAUDE.md` | Unchanged: skills and the CLI |
+
+</div>
+
+> As much as I detest MCP.... I had to let it wash over me — Paul Stack, swamp Discord, 30 Nov 2026
+
+</v-click>
+
+<!--
+Misconception: "swamp is skills, not MCP" means swamp refuses MCP. The refusal was about how the
+agent works: swamp kept the CLI and skills for the agent and still does. #5247 (filed by
+skunk-ape) solves a different problem: a team runs one swamp serve for its members, and apps that
+only speak MCP had no way to reach it.
+
+The narrow form, from the issue: one /mcp per serve host over Streamable HTTP, the workspace as a
+tool argument so a team registers one address; MCP protocol versions 2025-11-25 and the stateless
+2026-07-28; an Origin check on every request so a browser page can't drive a local serve; tools
+are thin wrappers over existing serve request types, each with readOnlyHint; errors never carry
+secrets or vault values. design/architecture.md, which said serve runs no MCP server, was updated
+with it.
+
+Left for later issues: OAuth sign-in for cloud apps, and tools that run or change anything (run,
+approve, cancel, signal). Compare dmfigol's SI errors from 23 Jan, two slides back: write tools
+over MCP were where SI broke, and swamp's first MCP tools write nothing.
+-->
+
+---
 layout: section
 routeAlias: how-swamp-is-built
 ---
@@ -10918,7 +10966,7 @@ break it down into modular automation”, wires the parts “into workflows”, 
 
 <v-click>
 
-None of those four. `design/architecture.md`:
+None of those four. `design/architecture.md`, October 2026:
 
 > It runs no MCP server, never calls an LLM API, and knows nothing about CI platforms. Agents
 > drive swamp; swamp does not host one.
@@ -10934,6 +10982,10 @@ in swamp-club/swamp at 983e2929 (22 October 2026), the build of swamp 20261022.0
 Misconception: "swamp is the AI". The intelligence is the coding agent; swamp is what the agent
 leaves behind, and what runs it the same way every time. Ask the room to sort the claims before
 the reveal.
+The MCP line predates #5247: since November 2026 swamp serve answers a read-only MCP endpoint at
+/mcp for outside apps (see "Did swamp ever take the MCP server back?"). The point stands: swamp
+still never calls an LLM API or hosts an agent, and the agent still drives swamp through the CLI
+and skills.
 -->
 
 ---
