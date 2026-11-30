@@ -5919,6 +5919,84 @@ team uses the same screen-then-triage pattern for automatic issue triage as well
 
 ---
 hideInToc: true
+routeAlias: keeb-grafana-dashboards
+---
+
+# Grafana dashboards as code: does an agent make them less painful?
+
+> grafana boards as code has never been fun so far, due to them having infinite features — bixu
+
+<div class="grid grid-cols-[3fr_2fr] gap-4 items-start">
+<img src="/images/keeb-grafana-first-dashboard.png" class="rounded border border-gray-600" alt="keeb's first Grafana dashboard for his homelab web server: requests per second, total requests, error rate, unique IPs, requests over time by status class, a status-code donut, requests by host, p50/p95/p99 response time, and tables of top paths, IPs and user agents" />
+<div>
+
+<v-click>
+
+keeb: *“it does, its so good.”* He gave his agent structured logs and a Grafana endpoint, and
+the agent wrote this dashboard with swamp: *“that dashboard was generated using swamp.”*
+
+The swamp side is his extension [`@keeb/grafana`](https://swamp.club/extensions/@keeb/grafana):
+Grafana dashboard and alert management through the API.
+
+> it might only take 30 min to build a grafana model, but i can grab keebs' model in 30 seconds
+> — bixu
+
+</v-click>
+
+</div>
+</div>
+
+<!--
+From the swamp Discord, 5 March 2026, 6:47–7:59 PM. keeb asked bixu "did my grafana extension work
+for you?"; bixu's worry was the quote at the top. Ask the room to guess before the click.
+bixu's follow-up: "good enough that you feel comfortable editing boards with your agent, or is it
+more like 'codify this thing i tweaked in the ui'?" keeb answered with his LinkedIn post (the
+screenshot, 15 Feb 2026: "Give it some structured logs. Point it at a grafana endpoint. Voilà.
+Good foundational dashboard."). He fed a comment from his second post into his Claude prompt and
+"it made my dashboards better". That evening he updated @keeb/grafana for bixu's use case: the
+extension is a building block (see "Do you swamp repo init every folder you touch?"), so one fix
+reaches everyone who pulls it. Source: github.com/keeb/swamp-grafana.
+-->
+
+---
+hideInToc: true
+routeAlias: keeb-grafana-bans
+---
+
+# A scanner hammers your website. Who bans the IP at 3 a.m.?
+
+<div class="grid grid-cols-[3fr_2fr] gap-4 items-start">
+<img src="/images/keeb-grafana-burst-dashboard.png" class="rounded border border-gray-600" alt="keeb's Grafana dashboard over the last three hours: 3.68K requests from 99 unique IPs, and a red box around a burst of about 60 requests per second just after 10:00 in the requests-over-time panel" />
+<div class="text-base">
+
+The red box: one IP, about 125 requests in a burst, probing keeb.dev for exposed config files,
+database dumps and admin panels.
+
+<v-click>
+
+A swamp workflow, every 15 minutes. keeb worked with swamp to block that IP, then to automate the
+check. Now any client that searches for vulnerabilities, sends over 100 requests in a very short
+window, or sends an error flood is banned automatically.
+
+*“less than 15 minutes to implement.”*
+
+</v-click>
+
+</div>
+</div>
+
+<!--
+From keeb's LinkedIn post (shared on the swamp Discord, 5 March 2026): "Over the weekend I set up
+centralized logging and metrics for all of the infrastructure I run for fun. When you expose a
+website to the internet, bad actors soon follow." Ask the room first: a person watching the
+dashboard? An alert that pages someone? keeb's answer is neither: the dashboard shows the burst,
+and a scheduled swamp workflow (trigger.schedule under swamp serve, like image-check) bans the
+next one with no person involved. Same pattern as the swamp team's alert triage a slide earlier,
+on one person's homelab.
+-->
+
+---
+hideInToc: true
 ---
 
 # Your turn: explore Swamp World
