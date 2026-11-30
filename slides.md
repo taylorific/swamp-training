@@ -5421,6 +5421,305 @@ Screenshot: Adam's video at 4:40, swamp serve on localhost:9091.
 
 ---
 hideInToc: true
+routeAlias: serve-federation
+---
+
+# One serve per team. Who sees all of them?
+
+Your platform team runs a serve per environment, and two product teams run their own. Which
+version is each one on? Which one quietly lost its TLS settings last week?
+
+<v-click>
+
+**Serve federation** (preview, swamp 20261129.160739.0 and later): one serve acts as a **hub**,
+and your other serves join it as **members**.
+
+```mermaid {scale: 0.7}
+flowchart LR
+    E1["<code>swamp serve</code><br/><i>edge-1</i>"]
+    E2["<code>swamp serve</code><br/><i>team-b</i>"]
+    E3["<code>swamp serve</code><br/><i>staging</i>"]
+    H["<b>Hub</b><br/><code>swamp serve</code><br/><i>central</i>"]
+    A["<code>@swamp/serve-hub</code><br/><i>fleet map, table,<br/>panel per member</i>"]
+
+    E1 -->|"check in every 30 s"| H
+    E2 -->|"check in every 30 s"| H
+    E3 -->|"check in every 30 s"| H
+    H --> A
+```
+
+The hub shows each member's health, version and configuration, live, and keeps a history of
+every change as swamp data.
+
+</v-click>
+
+<!--
+From the release announcement "Serve Federation, phase 1: see all your serves from one hub
+(preview)" and the manual's Serve Federation explanation. No flag is needed; the hub is a serve
+with federation.role: hub in serve.yaml.
+
+A serve is a hub, a member, or neither. A member belongs to exactly one hub, and there is no hub of
+hubs. The hub lists itself as a member too.
+
+Phase 1 only shows: the hub can't run a workflow on a member, push config, upgrade it or manage its
+workers. Those are for later phases.
+
+Note the arrows: they point at the hub. That's the next slide's question.
+-->
+
+---
+hideInToc: true
+---
+
+# Does the hub connect to its members?
+
+The hub can see every member's version and settings. Can it reach in and change them?
+
+<v-click>
+
+**No.** Members call **out** to the hub over HTTPS. The hub never opens a connection to a member,
+and never changes anything on one.
+
+| Safeguard | Why it matters |
+| --- | --- |
+| Members check in; the hub never dials out | A member behind NAT, a firewall or an outbound-only load balancer can still join |
+| A join token works **once**, and expires after an hour (up to `--duration 30d`) | A leaked token from last month can't add a rogue member |
+| The hub stores only **hashes** of join tokens and member credentials | Reading the hub's store doesn't hand anyone a credential |
+| `read` and `admin` on `access:swamp/federation` are separate | Someone who can watch the fleet can't mint tokens or remove members |
+| A down hub never blocks a member | Startup, runs, schedules and workers never wait on the hub |
+
+</v-click>
+
+<!--
+Misconception: a central console must have a way into every node, like an Ansible control host
+with SSH keys to everything. Phase 1 is read-only by design: the hub is a place members report
+to, not a place that drives them.
+
+Later, in Bringing Your Config Management, serve pushes work out to workers. Federation goes the
+other way: members push their status to the hub.
+
+A member accepts only an https:// hub URL, or http:// to localhost, 127.0.0.0/8 or [::1]. Polling
+every 30 seconds also passes through proxies that drop long-lived connections. A member that can't
+reach the hub backs off up to five minutes between attempts.
+
+Tested live 2026-11-30 with swamp 20261130.144302.0: revoking a token that was already used is
+refused: "Error: Join token for 'edge-1' is used; only an unused token can be revoked". To cut off
+a member that has joined, use swamp serve member remove.
+-->
+
+---
+hideInToc: true
+---
+
+# What does a member tell the hub?
+
+A member reports a fixed, allowlisted **fingerprint**, never its `serve.yaml`:
+
+| Sent to the hub | Never leaves the member |
+| --- | --- |
+| swamp version, platform, `serve.yaml` version | Hostnames, IP addresses and ports |
+| Deployment mode, datastore and vault kinds | File paths |
+| Auth mode, TLS, remote-only, loopback-only | Usernames, admins and grants |
+| Installed extensions and worker counts | Secrets, or hashes of secrets |
+| A **settings hash** | Webhook routes |
+
+<v-click>
+
+The settings hash lets the hub see **that** a setting changed without seeing the setting itself.
+When it changes, the hub saves a new version of that member's `swamp/serve-member` data:
+
+```text
+VERSION  STATUS  SETTINGS HASH   INSTANCES
+1        online  bcb6c1d8a9e6    0
+2        online  bcb6c1d8a9e6    1
+3        online  77d0630649a3    2      ← added max-concurrent-runs: 2, restarted
+```
+
+</v-click>
+
+<!--
+"Allowlisted" is the important word: the list of fields is fixed in code, so a setting added in a
+later release doesn't leak to the hub by default. A member is known by the name its join token
+gave it, not by where it runs, so a serve whose data must stay in one region can still join a hub
+in another region.
+
+Tested live 2026-11-30 with swamp 20261130.144302.0. The table was built from
+swamp data get edge-1 member-main --version N --json on the hub. Version 3 has two instances:
+the restarted serve is a new instance, and the old one is pruned after 24 hours unseen.
+
+Check-ins don't write data versions (a heartbeat every 30 seconds would flood the history). A new
+version appears only when the settings hash, worker counts or status changes. Run
+swamp serve fingerprint in any repo to see exactly what it would send.
+-->
+
+---
+hideInToc: true
+---
+
+# Set up a hub and join a member
+
+**Hub** `.swamp/serve.yaml`, then restart serve. Federation is read only at startup:
+
+```yaml
+version: 2
+port: 19600
+auth:
+  mode: token
+  admins: [user:alice]
+federation:
+  role: hub
+  name: central
+```
+
+**Hub:** mint a single-use token per member. **Member:** join, then restart serve.
+
+```bash
+(umask 077; swamp serve member token create edge-1 --json | jq -r .joinToken > join-token.txt)
+swamp serve hub join http://localhost:19600 --token-file join-token.txt
+```
+
+```text
+✓ Wrote .../edge-1/.swamp/serve.yaml to join http://localhost:19600 with the join token in join-token.txt.
+Start (or restart) serve to join: federation is read only at startup. Then run swamp serve hub to watch the join.
+```
+
+`hub join` only edits `serve.yaml`: it never reads the token, contacts the hub or starts serve.
+
+<!--
+Tested live 2026-11-30 with swamp 20261130.144302.0, following the tutorial "See Several Serves
+from One Hub": a hub and two members in three repos on one machine, ports 19600-19602.
+
+The token goes in an owner-only file (umask 077), never on a command line or in chat: it is
+printed once, and the hub keeps only its hash. Across machines, mint on the hub and paste on the
+member with (umask 077; cat > join-token.txt). Minting again for the same name replaces the unused
+token.
+
+The hub needs token or OAuth auth, and TLS for any member beyond loopback.
+
+After restarting the member, its serve log shows: Joined hub "central" as member "edge-1".
+On the member, swamp serve hub shows State: joined and each instance's last check-in.
+-->
+
+---
+hideInToc: true
+---
+
+# A member stops. How long until the hub notices?
+
+You press Ctrl-C on `edge-2`. One minute later, does `swamp serve member list` show it offline?
+
+<v-click>
+
+**Not yet.** Members check in every 30 seconds, so the hub waits for three missed check-ins:
+
+```text
+NAME     ROLE    STATUS  LAST SEEN  INSTANCES  SWAMP                           JOINED
+central  hub     online  2s ago     1          20261130.144302.0-sha.75124e94  2026-11-30T15:13:26.234Z
+edge-1   member  online  15s ago    1          20261130.144302.0-sha.75124e94  2026-11-30T15:13:27.686Z
+edge-2   member  stale   2m ago     0          20261130.144302.0-sha.75124e94  2026-11-30T15:13:27.697Z
+```
+
+| Status | When |
+| --- | --- |
+| `online` | Checked in within 90 seconds |
+| `stale` | No check-in for three intervals: shown about 90–120 seconds after the last |
+| `offline` | No check-in for 10 minutes |
+| `removed` | `swamp serve member remove edge-2`: its credential stops working at once |
+
+</v-click>
+
+<!--
+Tested live 2026-11-30: edge-2 stopped at 15:13:41 and showed stale at 15:15:28. The status change
+was also saved as a new version of edge-2's swamp/serve-member data.
+
+member remove has no confirmation prompt. The record stays, marked removed. To move a member to
+another hub: remove it on the old hub, stop its serve, run swamp serve hub forget --yes on the
+member, delete the federation block, then join the new hub. forget is refused while an instance
+checked in within the last 2 minutes; a clean shutdown doesn't block it.
+-->
+
+---
+hideInToc: true
+---
+
+# The same fleet in the `@swamp/serve-hub` app
+
+<div class="grid grid-cols-2 gap-4">
+<img src="/images/swamp-serve-hub-map.png" class="rounded border border-gray-600" alt="Serve hub fleet map: central in the middle showing 2 of 3 online, edge-1 and edge-2 on the online ring, edge-3 on the outer stale ring, and a footer reading 2 online, 1 stale, 1 needs attention" />
+<img src="/images/swamp-serve-hub-panel.png" class="rounded border border-gray-600" alt="Serve hub table of central, edge-1, edge-2 and edge-3 with status, swamp version, mode, auth and TLS, and edge-1's panel open showing last check-in, instances, membership and its recorded fingerprint" />
+</div>
+
+```bash
+swamp extension pull @swamp/serve-hub && swamp app approve @swamp/serve-hub
+```
+
+Online members sit nearest the hub, then stale, then offline. Pick a member for its configuration,
+instances and history. The app reads; it never writes.
+
+<!--
+Screenshots taken 2026-11-30 from the tutorial setup with swamp 20261130.144302.0 and
+@swamp/serve-hub 2026.11.29.2: hub central, edge-1 and edge-2 running, edge-3 stopped two minutes
+earlier. Signed in to http://localhost:19600/dashboard with a token minted for user:alice, then
+Open apps, Serve hub. F fits the whole fleet on the map; the Table view filters by status, mode,
+auth, TLS, remote-only and "not on the hub's version".
+
+Like every app, it waits as Pending until approved. It asks for federation:read and data:read.
+Each viewer needs read on access:swamp/federation and data read on swamp/serve-member. The
+dashboard needs HTTPS or localhost: over plain HTTP to another host the page is blank.
+
+Gotcha found while taking these: edge-1 had been disconnected with swamp serve hub forget but not
+removed on the hub, so its rejoin was refused with name_taken ("a live member already has this
+name"). Remove it on the hub first (swamp serve member remove edge-1), mint a new token, restart.
+-->
+
+---
+hideInToc: true
+---
+
+# Why does federation need `serve.yaml` version 2?
+
+`edge-2`'s old `serve.yaml` says `max-concurent-runs: 4`. What did version 1 do with that typo?
+
+<v-click>
+
+**Logged a warning and ignored it**, so the serve ran with no run limit at all. Version 2 has the
+same settings, but refuses unknown keys. `hub join` refuses to write anything until you fix it:
+
+```bash
+swamp serve check-config
+```
+
+```text
+Config version: 1
+Ready for version 2: no (version 2 refuses unknown keys)
+  • max-concurent-runs (did you mean max-concurrent-runs?)
+...
+Result: PASSED
+```
+
+Fix the key, then `swamp serve check-config --upgrade` adds `version: 2` and keeps every other
+line. For a container image, a ConfigMap or a GitOps repo, `--upgrade --output -` prints the file.
+
+</v-click>
+
+<!--
+Tested live 2026-11-30 with swamp 20261130.144302.0. Starting serve on the v1 file logs
+"[WRN] Unknown key "max-concurent-runs" ... — ignoring" and starts anyway; check-config still
+says PASSED on version 1. The same typo in a version 2 file stops serve at startup:
+"Error: Unknown key federaton in serve config file ... (version 2 refuses unknown keys)".
+
+hub join on the v1 file: "Error: Joining a hub needs serve.yaml version 2, which would refuse
+max-concurent-runs (did you mean max-concurrent-runs?)". After the fix it moved the file to version
+2 and added the federation block in one step.
+
+Caution from the guide: fixing a misspelt key makes that setting start applying. Check each value
+before correcting its key. Version 1 stays supported; to roll back, delete the version: 2 line.
+
+This is the same check-config you ran in CI for webhook route files: run it on serve.yaml too.
+-->
+
+---
+hideInToc: true
 ---
 
 # Your turn: put a server behind `image-check`
@@ -5435,6 +5734,8 @@ hideInToc: true
 6. Copy the repo to a second directory, point both at one `filesystem` datastore, run `image-check`
    in one copy, and read the new report version from the other.
 7. Run `swamp dashboard` in the other copy: the step 6 run is there, with no server running.
+8. Follow the tutorial "See Several Serves from One Hub": run a hub and a member on this machine,
+   then change a setting on the member and find the change in the hub's history.
 
 ---
 hideInToc: true
