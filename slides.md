@@ -10129,6 +10129,18 @@ Why MCP fell out of favor, in two parts:
   method as an extension.
 The team didn't reject MCP as a protocol; swamp can still serve MCP. What it dropped was MCP as
 the agent's only way in.
+
+The same habit shows in the docs. SI's docs (app/docs/src) and swamp's manual (swamp.club/manual)
+both split pages into tutorials, how-to guides, reference and explanation: the Diátaxis structure
+(Daniele Procida, first published at Divio as "The documentation system"). Adam wrote SI's in Oct
+2025: "as we introduce topics in the tutorials, I'm pausing to then write the reference guides",
+with examples that "track to tests in a test suite" (Oct 6 demo). In Discord on Oct 22, 2025 a user
+thanked SI for the Divio/Diátaxis layout; Stack72: "Adam believes it's the best way to structure
+them!" Swamp's manual has 6 tutorials, 24 how-tos, 25 reference and 24 explanation pages, and one
+topic (remote execution) gets a page in three of them. The swamp skill follows a similar split:
+per-topic guide.md and reference.md, plus troubleshooting, behind a routing table. My inference:
+splitting knowledge by what the reader needs right now is the same move for people (Diátaxis) and
+for agents (skills instead of one giant CLAUDE.md).
 -->
 
 ---
