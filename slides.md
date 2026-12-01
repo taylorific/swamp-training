@@ -10426,6 +10426,11 @@ setup` (S3 and extension datastores) or `swamp serve`, not with git.
 This moved after launch. On 25 Feb 2026 the team suggested committing everything but telemetry and
 the keyfile; bixu pushed back that 280 generated files buried the PR diff. The default now keeps
 definitions, workflows and extensions in git and run data out of it.
+
+The TypeScript in extensions/ goes back to SI's first year in the open: on Jul 10, 2023 Paul moved
+asset definitions from JSON to TypeScript ("this could be a first turn"), and on Jul 24, 2023
+functions got full TypeScript types for their inputs and outputs. Swamp's behaviors with Zod
+schemas are the same idea, kept as files in the repo.
 -->
 
 ---
@@ -10453,6 +10458,71 @@ Sources: SI weekly demos, Oct 6 to Dec 15, 2025 (Victor Bustamante, Fletcher Nic
 Adam Jacob). The conduit root works "just like a git repo": commands run from any subdirectory
 know where the project is (Victor, Nov 3). Push compared local files with HEAD in SI and unlocked
 only what changed; the copy in SI stayed authoritative.
+-->
+
+---
+hideInToc: true
+class: compact-table
+---
+
+# How did SI make its digital twins accurate?
+
+| Practice | How SI did it |
+| --- | --- |
+| **Model the API 1:1** | One component per cloud resource, shaped like the provider's API, with no abstraction layer |
+| **Keep intent and reality** | What you asked for and what the provider reports sit side by side; drift is data you decide on |
+| **Generate from specs** | Clover builds schemas from AWS, Azure, Hetzner and Google specs, and a weekly job opens a PR when they change |
+| **Patch gaps you can see** | AI-inferred values saved to a file, hand overrides, IAM permissions as checks |
+| **Discover first** | Import what exists and reconnect relationships, instead of rebuilding it |
+
+> We basically had some LLMs generate the basis of our stuff … what it didn't give us is a good
+> way to get updates.
+
+<div class="text-xs opacity-70 mt-1">
+
+Victor Bustamante, System Initiative weekly demo, 8 December 2025, on moving DigitalOcean back into Clover
+
+</div>
+
+<!--
+Sources: SI's architecture docs (Brit Myers, Sep 2025: digital-twin.md, iac-comparison.md), Clover's
+README, AGENTS.md and pipelines in systeminit/si (bin/clover), and SI's weekly demos.
+
+- 1:1: "By building 1:1 models, we can leverage the training data already in the LLM; we don't need
+  to add context for it to understand how to configure infrastructure correctly." The case against
+  Terraform modules is the "200% rule": a generic abstraction grows to cover everything it abstracts,
+  in a slightly different syntax.
+- Intent and reality: the domain tree holds what the user or agent declared; resource_value holds
+  what the provider reports. Users "accept reality" or "enforce intent". The two sides of the twin
+  are in demos as early as Oct 16, 2023. On Oct 2, 2023 a load balancer's status moved from
+  provisioning to active by refreshing the resource, without waiting on the declaration: "a
+  glorious side effect of having multiple sources of Truth". On Sep 11, 2023 SI stopped suggesting
+  actions automatically; the user picks them, with "reconciliation" planned to follow.
+- Checking against reality: on Oct 16, 2023 a qualification checked that an S3 bucket name was free
+  worldwide before create ran, "you can't do in any other tool".
+- Clover: started Jan 2025 (Victor Bustamante) from CloudFormation and Cloud Control schemas. The
+  weekly regenerate-and-PR job was shown Apr 7, 2025. Hetzner Sep–Oct 2025; Azure Oct–Nov 2025
+  (about 700 resources grew to about 1,500); Microsoft Graph and Google discovery documents Dec 2025.
+  "Every Clover generated asset has the same functions" (Feb 24, 2025): the schema carries the
+  differences, and one set of actions serves every resource.
+- Gaps: John Keiser had AI read property descriptions for drop-down values (Feb 18, 2025); the
+  results are committed as inferred.json, so the AI runs once and builds stay repeatable. 78 AWS
+  types have hand overrides. Required IAM permissions became qualifications (Mar 10, 2025).
+  Resources Cloud Control lacks go through a CloudFormation stack. anonymize-specs.sh lets you diff
+  every generated spec before and after a generator change.
+- Discover: import one resource, or discover every resource of a type, narrowed by properties
+  (Feb 18, 2025); matching values are connected automatically afterwards (Feb–Aug 2025).
+- The quote: DigitalOcean assets built through conduit with LLMs had no update path, so they were
+  ported back into Clover. keeb's Nov 17 approach was the same: "prompt-driven generation with
+  some human fine touches" as a starting point.
+- Clover's AGENTS.md: MCP tool errors "may hide the actual cloud provider error. Always dig into
+  the func run logs."
+
+For swamp (my reading of Adam's Jan 27, 2026 "keep the idea of a digital twin"): a behavior's YAML
+definition is the intent, the versioned data its methods write is the reality, and drift is the
+difference. When writing a provider extension, generate its Zod schema from the provider's spec,
+store what the provider reports separately from what was asked for, and write discover or sync
+before create.
 -->
 
 ---
@@ -10504,6 +10574,13 @@ deterministic workflows with swamp from the command line all the time … Usuall
 Likely older roots (interpretation, not sourced to Adam on AI): Adam was CTO of Chef, whose model is
 convergent and idempotent, and on RedMonk (Apr 2026) he names Mark Burgess's promise theory, the
 basis of CFEngine, as an influence.
+
+The last step before swamp: in SI's final weekly demo (Jan 20, 2026, eight days before swamp's first
+commit), Scott Prutton added `si schema upload --from-file` so Claude could run the loop itself:
+"make this change in Clover and then regenerate all my specs and then go and upload all the specs
+you generate and test all the functions and make sure they work." The agent drives a deterministic
+generator and a CLI. The same demo: Fletcher Nichol made every SI binary report a version built from
+its commit's date and time, likely the source of swamp's date-based versions (an inference).
 
 SI's blog said it too, in marketing terms (systeminit.com no longer resolves; Wayback copies):
 - Sep 25, 2025, John Watson, "AI Technical Operations is Here": SI's MCP server proposes changes in
