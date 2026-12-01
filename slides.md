@@ -10530,6 +10530,47 @@ hideInToc: true
 class: compact-table
 ---
 
+# What does “drift is a decision” mean?
+
+You declared a `t3.small`. During an incident someone resized it to `t3.large` in the console.
+
+| | Intent | Reality | What happens next |
+| --- | --- | --- | --- |
+| **Terraform** | `t3.small` in code | Read into state at `plan` | The next `apply` shrinks it back, unless you notice and edit the code first |
+| **SI** | `t3.small` on the component | `t3.large`, from a refresh | Both are shown; you choose |
+
+- **Accept reality:** update the intent to `t3.large`, because the resize was right.
+- **Enforce intent:** queue an action to resize it back, because the resize was a mistake.
+
+An agent can spot the difference and suggest a direction; a person approves; the tool carries it out.
+
+> Drift between intent and reality is not hidden, but surfaced explicitly.
+
+<div class="text-xs opacity-70 mt-1">
+
+“Digital Twin”, System Initiative architecture docs, September 2025
+
+</div>
+
+<!--
+SI's IaC comparison: "In Terraform, drift is only ever solved in one direction - by having the
+declared code be the 'source of truth'." Fixing it the other way means `terraform plan
+-refresh-only`, editing the declaration, and sometimes `terraform import`.
+
+SI's digital-twin doc: the engine records the difference and resolves it "via functions or user
+interaction, rather than blindly overwriting or abstracting it away." The same instinct shows in
+Sep 2023, when SI stopped queuing actions automatically and let the user pick them.
+
+In swamp terms (my reading): the behavior's definition is the intent; what a sync or refresh method
+records is the reality. Compare the two to see drift, then either update the definition or run the
+method that changes the infrastructure.
+-->
+
+---
+hideInToc: true
+class: compact-table
+---
+
 # Where did “deterministic underneath” come from?
 
 SI's engine was deterministic before it had an agent. The AI went on top.
