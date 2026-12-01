@@ -10110,13 +10110,25 @@ phases:
 | **3. Skills** | Jan 2, 2026 | The same server | A short `CLAUDE.md` plus one skill per cloud |
 | **4. Swamp** | Jan 28, 2026 on | The `swamp` CLI and files in the repo | Swamp skills, loaded when needed |
 
-Each step moved knowledge out of a remote server and one giant prompt, into small instructions
-the agent loads only when it needs them, and into files it can read and write itself.
+Each step moved knowledge out of the server, into skills and files.
+**MCP gave the agent a fixed set of tools; swamp lets it add its own.**
 
 <!--
-The short version, before the timeline. Phases 1–3 happen inside System Initiative; phase 4 is
+The short version, before the timeline. Each step moved knowledge out of a remote server and one
+giant prompt, into small instructions the agent loads only when it needs them, and into files it
+can read and write itself. Phases 1–3 happen inside System Initiative; phase 4 is
 the new repo. The skills arrived in SI first, as a fix for context size, while the agent still
 went through MCP. Swamp kept the skills and dropped the server.
+
+Why MCP fell out of favor, in two parts:
+- Context: every tool result goes straight into the agent's context. Brit's asset listing (May
+  2025) "was blowing the context window like every time"; Adam (Jul 2025): MCP tools are
+  "essentially injecting context into the LLM in real time".
+- Fixed tools: the agent could only call what SI had built. Paul's Sep 2025 bulk upgrade needed
+  new API endpoints and a new MCP tool, about eight PRs. In swamp the agent writes the missing
+  method as an extension.
+The team didn't reject MCP as a protocol; swamp can still serve MCP. What it dropped was MCP as
+the agent's only way in.
 -->
 
 ---
