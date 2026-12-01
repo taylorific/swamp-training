@@ -10504,6 +10504,15 @@ deterministic workflows with swamp from the command line all the time … Usuall
 Likely older roots (interpretation, not sourced to Adam on AI): Adam was CTO of Chef, whose model is
 convergent and idempotent, and on RedMonk (Apr 2026) he names Mark Burgess's promise theory, the
 basis of CFEngine, as an influence.
+
+SI's blog said it too, in marketing terms (systeminit.com no longer resolves; Wayback copies):
+- Sep 25, 2025, John Watson, "AI Technical Operations is Here": SI's MCP server proposes changes in
+  a change set, an administrator reviews them, and they are "audited and executed atomically".
+  https://web.archive.org/web/20250928113959/https://www.systeminit.com/blog/ai-technical-operations-with-system-initiative/
+- Oct 9, 2025, keeb, "AI is an Amplifier – Why Engineers Need Better Foundations": "AI can
+  absolutely help you move faster, but only if the foundation is strong." "Speed without stability
+  is just pain, delivered faster." Its answer was still SI's multiplayer engine.
+  https://web.archive.org/web/20251117154240/https://www.systeminit.com/blog/ai-is-an-amplifier-why-engineers-need-better-foundations/
 -->
 
 ---
