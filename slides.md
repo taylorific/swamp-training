@@ -10457,6 +10457,57 @@ only what changed; the copy in SI stayed authoritative.
 
 ---
 hideInToc: true
+class: compact-table
+---
+
+# Where did “deterministic underneath” come from?
+
+SI's engine was deterministic before it had an agent. The AI went on top.
+
+| When | What happened |
+| --- | --- |
+| **Mar 24, 2025** | The first AI editor works only through management functions. Its wrong guess is rejected: “at least it fails correctly” |
+| **Oct 2, 2025** | Adam's agent guide: repeatable work and policy go in templates and qualifications, not prompts |
+| **Jan 27, 2026** | Adam on Discord: SI had “deterministic workflow”, on an engine too “weird” for most people |
+| **Feb 17, 2026** | Swamp workflows run steps in a fixed order; keeb runs them from cron and builds new ones with Claude |
+
+> No AI Agent is deterministic … System Initiative provides the deterministic layer to manage your
+> infrastructure
+
+<div class="text-xs opacity-70 mt-1">
+
+Adam Jacob, “AI Agent” reference guide, systeminit/si docs, 2 October 2025
+
+</div>
+
+<!--
+Before any AI: SI's engine modeled infrastructure as a digital twin, computed values with TypeScript
+functions, checked components with qualifications (scaffolding from Dec 2022), and merged change
+sets predictably. Management functions arrived in Oct 2024 (Zack Hamm, Oct 4); Adam's Oct 9 doc
+listed "AI Integration" as a topic, with no design yet. On Feb 18, 2025 John Keiser used AI to read
+1,400 asset descriptions for drop-down values, and people fixed what it overcorrected.
+
+Mar 24, 2025 demo: "everything I'm doing in this demo a user could have done." The AI "hallucinated
+a number when it wanted a string"; the schema refused it.
+
+Oct 2, 2025 guide, under Repeatability and Policy: use a template and let the agent drive it; "write
+qualifications and validations to ensure that components are correct, rather than relying on
+careful prompting or context to get it right."
+
+Jan 27, 2026, Adam: "we found elements of the right design (ai agents, digital twins, fast feedback
+loops, deterministic workflow) but put it on an engine designed for multiplayer visual composition."
+And of files in git: "you're basically looking at the artifacts of a deterministic process."
+
+Feb 17, 2026: Stack72, "the workflows themselves SHOULD be deterministic"; keeb, "I run
+deterministic workflows with swamp from the command line all the time … Usually via cron."
+
+Likely older roots (interpretation, not sourced to Adam on AI): Adam was CTO of Chef, whose model is
+convergent and idempotent, and on RedMonk (Apr 2026) he names Mark Burgess's promise theory, the
+basis of CFEngine, as an influence.
+-->
+
+---
+hideInToc: true
 ---
 
 # What does the timing say?
