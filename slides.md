@@ -10530,6 +10530,59 @@ hideInToc: true
 class: compact-table
 ---
 
+# What did SI try for accurate models?
+
+| When | Approach | Outcome |
+| --- | --- | --- |
+| 2020–21 | Hand-written models with SI's own abstractions | Replaced; later docs reject abstraction |
+| 2022–24 | Each asset hand-written in TypeScript, calling the AWS CLI | Accurate but slow; coverage gaps |
+| Feb 2024 | Generate assets from AWS CLI command skeletons | A spike, barely used |
+| Oct 2024 | An LLM writes schemas from AWS CLI docs | Dropped after four months |
+| 2025 | Clover: generate from the provider's own specs | **Kept**, for AWS, Azure, Hetzner, Google |
+| 2021–25 | Typed sockets for relationships | Replaced by subscriptions to any attribute |
+
+What lasted took its shape from the provider's machine-readable spec. What failed let people, a CLI
+or an LLM decide the shape.
+
+<!--
+Sources: systeminit/si commits and PR descriptions, and SI's weekly demos.
+
+- 2020–21: Adam's si-registry (Apr 2020) hand-defined entities such as application, Kubernetes
+  objects, Docker images and AWS EKS, with code generated from it (May 2020). It was rewritten from
+  2021 into the engine that became SI. Why it was rewritten is my inference; SI's 2025 docs argue
+  against abstraction ("no abstractions", the "200% rule").
+- 2022–24: assets became TypeScript functions (Jul 2023) that create and refresh through the AWS
+  CLI. Intent vs reality and refresh began here. Coverage was the limit: "we don't have the ability
+  to create VPCs yet" (Oct 2, 2023 demo).
+- Feb 2024: Adam's si-generator ran `aws <service> <command> --generate-cli-skeleton`. README: "This
+  is a spike... we don't actually use it much yet." Deleted Dec 2025. A command's skeleton is the
+  shape of one command, not of the resource.
+- Oct 2024 – Feb 2025: John Keiser's AI Asset Generator (gpt-4o-mini): "imperfect, but passable".
+  Removed Feb 7, 2025: "We went in the direction of Clover!"
+- 2025: si-gen-cloud-control began Jan 7–8 (Adam, Victor, Scott) and became Clover. Cloud Control
+  gives every AWS resource the same create, read, update, delete and list calls plus a JSON Schema,
+  so one set of functions covers all of AWS. Gaps: AI-inferred drop-down values frozen in
+  inferred.json (needed fixes); a CloudFormation-stack fallback for unsupported resources; Azure's
+  "very large assets that are not quite correct" (Oct 2025) and a separate Microsoft Graph pipeline;
+  DigitalOcean, LLM-generated through conduit, ported back into Clover in Dec 2025.
+- Relationships: typed sockets from 2021; generated assets got them by heuristics, and 2025 commits
+  keep removing duplicate or "unnecessary" ones. Value subscriptions (Apr 28, 2025) let any attribute
+  subscribe to any other by JSON pointer; component connections were deprecated in the API (Jun
+  2025) and sockets removed from Clover (Sep 2025). Suggested sources and auto-subscribe after
+  discovery replaced the guessing.
+- Underneath: the 2023 graph rewrite ("mostly everything is a node or an edge", content store,
+  rebaser) worked; Adam's Jan 2026 verdict was that it was built "for multiplayer visual
+  composition", too "weird" for most people.
+
+For swamp extensions: generate behaviors from the provider's spec, ideally one with uniform CRUD.
+If an LLM writes the first version, make generation from the spec how it stays current.
+-->
+
+---
+hideInToc: true
+class: compact-table
+---
+
 # What does “drift is a decision” mean?
 
 You declared a `t3.small`. During an incident someone resized it to `t3.large` in the console.
@@ -10573,14 +10626,15 @@ class: compact-table
 
 # Where did “deterministic underneath” come from?
 
-SI's engine was deterministic before it had an agent. The AI went on top.
+SI first had AI write the deterministic code. Then it generated that code from specs and put the AI on top.
 
 | When | What happened |
 | --- | --- |
-| **Mar 24, 2025** | The first AI editor works only through management functions. Its wrong guess is rejected: “at least it fails correctly” |
+| **Oct 2024** | GPT writes asset schemas from AWS CLI docs: “imperfect, but passable” |
+| **Feb 2025** | The AI generator is removed for spec-generated schemas: “We went in the direction of Clover!” |
+| **Mar 24, 2025** | The first AI editor works only through management functions; its wrong guess “fails correctly” |
 | **Oct 2, 2025** | Adam's agent guide: repeatable work and policy go in templates and qualifications, not prompts |
 | **Jan 27, 2026** | Adam on Discord: SI had “deterministic workflow”, on an engine too “weird” for most people |
-| **Feb 17, 2026** | Swamp workflows run steps in a fixed order; keeb runs them from cron and builds new ones with Claude |
 
 > No AI Agent is deterministic … System Initiative provides the deterministic layer to manage your
 > infrastructure
@@ -10594,9 +10648,18 @@ Adam Jacob, “AI Agent” reference guide, systeminit/si docs, 2 October 2025
 <!--
 Before any AI: SI's engine modeled infrastructure as a digital twin, computed values with TypeScript
 functions, checked components with qualifications (scaffolding from Dec 2022), and merged change
-sets predictably. Management functions arrived in Oct 2024 (Zack Hamm, Oct 4); Adam's Oct 9 doc
-listed "AI Integration" as a topic, with no design yet. On Feb 18, 2025 John Keiser used AI to read
-1,400 asset descriptions for drop-down values, and people fixed what it overcorrected.
+sets predictably. Management functions arrived in Oct 2024 (Zack Hamm, Oct 4).
+
+The AI-writes-the-code chapter: John Keiser's "AI Asset Generator" (PR #4885, Oct 2024, the
+asset_sprayer crate) used gpt-4o-mini at temperature 0 to "faithfully translate the AWS CLI command
+to a System Initiative schema". The PR: "Generation is imperfect, but passable." It was in the Oct
+28, 2024 demos ("AI Integration" in keeb's changelog); action functions followed in November and
+editable prompts in December. Meanwhile Adam, Victor and Scott started si-gen-cloud-control (Jan
+7-8, 2025), which generates schemas from AWS's Cloud Control specs and became Clover. Paul removed
+the AI generator on Feb 7, 2025: "We went in the direction of Clover!" AI stayed only at the edges:
+on Feb 18, 2025 John Keiser used it to read 1,400 asset descriptions for drop-down values, saved to
+inferred.json, and people fixed what it got wrong ("AI added incorrect ACL entries to S3::Bucket",
+Mar 17, 2025).
 
 Mar 24, 2025 demo: "everything I'm doing in this demo a user could have done." The AI "hallucinated
 a number when it wanted a string"; the schema refused it.
