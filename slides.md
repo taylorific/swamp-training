@@ -10131,7 +10131,7 @@ class: compact-table
 | **Nov 25** MCP introduced | Nov 2024 | A visual, multiplayer canvas; no agent yet |
 | **Feb 24** Claude Code preview, with Claude 3.7 Sonnet<br>**May 22** Claude 4; Claude Code generally available | Feb – May 2025 | **May 12** Brit's MCP server over SI's API blows the context window |
 | **Aug 5** Opus 4.1 | Jul – Aug 2025 | **Jul 29** `si-mcp-server` (Adam)<br>**Aug 4** `si-ai-agent`: Claude Code + `CLAUDE.md` + MCP<br>**Aug 27** “AI Native” platform launch |
-| **Sep 29** Sonnet 4.5<br>**Oct 15** Haiku 4.5<br>**Oct 16** Agent Skills | Sep – Oct 2025 | **Sep 25** Claude can author schemas<br>**Oct 6** Conduit: assets as files (Victor)<br>**Oct 28** Which agent MCP tools cover AWS? |
+| **Sep 29** Sonnet 4.5<br>**Oct 15** Haiku 4.5<br>**Oct 16** Agent Skills | Sep – Oct 2025 | **Sep 8** Bulk upgrades need new endpoints (Paul)<br>**Sep 25** Claude can author schemas<br>**Oct 6** Conduit: assets as files (Victor)<br>**Oct 28** Which agent MCP tools cover AWS? |
 
 <!--
 Claude dates are from Anthropic's release notes and announcements. SI dates are commit dates,
@@ -10142,6 +10142,11 @@ except where a weekly demo is named:
   AWS schemas).
 - Aug 4: Adam creates systeminit/si-ai-agent, "Claude Code integration for working with System
   Initiative".
+- Sep 8: Paul Stack in the weekly demo (Sep 8, 2025): "can you tell me if there are any components
+  that need upgraded and open a change set to upgrade them". The UI had no "upgrade all". It took
+  about eight PRs from Sep 5 to 10: luminork search by schema category and by upgrade status, an
+  upgrade audit event, and the `upgrade-components` MCP tool (#7239). Aaron Dernley and Nick
+  Gerace added template tools the same week.
 - Sep 25: John Keiser, "Allow Claude to define asset functions, categories, etc."
 - Oct 6: Victor Bustamante in the weekly demo (Oct 6, 2025): a CLI that writes assets as folders
   of files and pushes them to SI. It became `si conduit`.
@@ -10351,7 +10356,7 @@ It kept the skills and dropped the server.
 | --- | --- | --- |
 | The agent talks to | MCP tools over SI's hosted API | The `swamp` CLI and files in the repo |
 | What it knows | One ~30 KB `CLAUDE.md` | Skills, loaded when relevant |
-| New capabilities | SI adds schemas | The agent writes TypeScript extensions |
+| New capabilities | SI ships an endpoint and an MCP tool | The agent writes TypeScript extensions |
 | State lives in | SI's hosted graph | `.swamp/` data, in git if you choose |
 | Agents | Claude Code (Cursor from December) | Claude Code, Cursor, Codex, OpenCode |
 
@@ -10372,6 +10377,10 @@ with files in a git repository" and a powerful CLI. Swamp's first commit was 28 
 design/agent.md said "The primary method for working with swamp is through an AI agent. Each
 repository will have skills dedicated to working with swamp, through the cli". Adam wrote the first
 skills on 29 Jan (PRs #31–#33).
+
+New capabilities: on 8 Sep 2025 Paul demoed Claude upgrading components in bulk. Behind that one
+prompt were Rust endpoints in SI's API and a new MCP tool, about eight PRs in a week. In swamp the
+agent adds the missing method itself, as an extension in the repo.
 -->
 
 ---
