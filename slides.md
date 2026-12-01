@@ -10129,17 +10129,22 @@ class: compact-table
 | Claude | When | System Initiative |
 | ---: | :---: | --- |
 | **Nov 25** MCP introduced | Nov 2024 | A visual, multiplayer canvas; no agent yet |
-| **Feb 24** Claude Code preview, with Claude 3.7 Sonnet<br>**May 22** Claude 4; Claude Code generally available | Feb – May 2025 | |
+| **Feb 24** Claude Code preview, with Claude 3.7 Sonnet<br>**May 22** Claude 4; Claude Code generally available | Feb – May 2025 | **May 12** Brit's MCP server over SI's API blows the context window |
 | **Aug 5** Opus 4.1 | Jul – Aug 2025 | **Jul 29** `si-mcp-server` (Adam)<br>**Aug 4** `si-ai-agent`: Claude Code + `CLAUDE.md` + MCP<br>**Aug 27** “AI Native” platform launch |
-| **Sep 29** Sonnet 4.5<br>**Oct 15** Haiku 4.5<br>**Oct 16** Agent Skills | Sep – Oct 2025 | **Sep 25** Claude may define schemas and functions<br>**Oct 28** Which agent MCP tools cover AWS? |
+| **Sep 29** Sonnet 4.5<br>**Oct 15** Haiku 4.5<br>**Oct 16** Agent Skills | Sep – Oct 2025 | **Sep 25** Claude can author schemas<br>**Oct 6** Conduit: assets as files (Victor)<br>**Oct 28** Which agent MCP tools cover AWS? |
 
 <!--
-Claude dates are from Anthropic's release notes and announcements. SI dates are commit dates:
+Claude dates are from Anthropic's release notes and announcements. SI dates are commit dates,
+except where a weekly demo is named:
+- May 12: Brit Myers in SI's weekly demo (May 12, 2025): an MCP server "over top our external API";
+  listing assets "was blowing the context window like every time".
 - Jul 29: Adam Jacob, "feature: si-mcp-server" (change sets, components, functions, actions,
   AWS schemas).
 - Aug 4: Adam creates systeminit/si-ai-agent, "Claude Code integration for working with System
   Initiative".
 - Sep 25: John Keiser, "Allow Claude to define asset functions, categories, etc."
+- Oct 6: Victor Bustamante in the weekly demo (Oct 6, 2025): a CLI that writes assets as folders
+  of files and pushes them to SI. It became `si conduit`.
 - Oct 28: Wendy Bujalski's research spike mapping which AI agent MCP tools have AWS coverage.
 SI built on MCP eight months after MCP launched, and two months after Claude Code went GA.
 -->
@@ -10149,20 +10154,60 @@ hideInToc: true
 class: compact-table
 ---
 
-# Nov 2025 – Feb 2026: skills, then swamp
+# Nov 2025 – Feb 2026: the CLI, skills, then swamp
 
 | Claude | When | System Initiative and swamp |
 | ---: | :---: | --- |
-| **Nov 24** Opus 4.5 | Nov 2025 | **Nov 21** `si ai-agent init` and `start` (Paul) |
-| **Dec 18** Skills become an open standard | Dec 2025 | **Dec 19** `si ai-agent` adds Cursor |
+| **Nov 24** Opus 4.5 | Nov 2025 | **Nov 17** Conduit and templates become one `si` CLI (Paul)<br>**Nov 21** `si ai-agent init` and `start` (Paul) |
+| **Dec 18** Skills become an open standard | Dec 2025 | **Dec 15** Workspace to discovery, all from the CLI (Paul)<br>**Dec 19** `si ai-agent` adds Cursor |
 | | Jan 2026 | **Jan 2** One `CLAUDE.md` split into skills (Paul)<br>**Jan 12** GCP skill (Wendy)<br>**Jan 28** Swamp's first commit (Adam)<br>**Jan 29** First swamp skills (Adam) |
 | **Feb 5** Opus 4.6<br>**Feb 17** Sonnet 4.6 | Feb 2026 | **Feb 6** SI's hosted service shuts down<br>**Feb 13** Swamp goes public<br>**Feb 26** Extensions: push and pull |
 
 <!--
+- Nov 17 and Dec 15: Paul Stack in SI's weekly demos. Nov 17: conduit and the template CLI
+  "in a single SI binary". Dec 15: create a workspace, add a secret, start the agent and run
+  discovery: "you just never have to leave that CLI flow".
 - Jan 2: Paul Stack, "feat(si): Implement Multi-File Context System for AI Coding Tools".
 - Jan 28–29: swamp's first commit, then PRs #31–#33 (the swamp-workflow and github-pr skills).
 - Feb 6: the shutdown date the team gave in Discord. Feb 13: keeb posts swamp.club. Feb 26: Paul
   announces `swamp extension push` and `pull`.
+-->
+
+---
+hideInToc: true
+---
+
+# What did SI learn before it shipped an MCP server?
+
+That the agent drowns in whatever the tools send back.
+
+- **Mar 24, 2025:** a prototype AI editor on SI's canvas edits components from a prompt, through
+  ordinary management functions.
+- **May 12:** Brit Myers hacks an MCP server over SI's external API. Listing assets “was blowing
+  the context window like every time”, and Claude Code ignored MCP resource templates.
+- **Jul 29:** Adam demos the rewrite, built to choose “how much context to put in or put out”.
+  The plan: “a preconfigured repo for Claude Code”.
+
+> One thing we saw when we made one that was just the API was that sometimes we would just blow
+> through context really quickly.
+
+<div class="text-xs opacity-70 mt-1">
+
+Adam Jacob, System Initiative weekly demo, 29 July 2025
+
+</div>
+
+<!--
+From SI's recorded weekly demos (auto-captions, no speaker names; presenters identified from the
+hand-offs). Mar 24: the meeting host's demo of an "AI editor" on the canvas; it set tags and an AWS
+budget from a prompt, and "everything I'm doing in this demo a user could have done". May 12: Brit,
+after her external API pagination demo: "I have been sort of hacking on an MCP server over top our
+external API ... specifically the assets listing assets was blowing the context window like every
+time because we were shipping all whatever 1900 ... in the response." Jul 29: Adam, also: "everything
+that you put into these MCP tools are you're essentially injecting context into the LLM in real
+time." He said his server built on an earlier one "made by our lovely friends at Cloud Life" (the
+captions' spelling). Context size was the problem from the first prototype; the Jan 2026 split
+into skills was the eventual fix.
 -->
 
 ---
@@ -10176,7 +10221,8 @@ Through an MCP server, and one long prompt.
 - **Jul 29, 2025:** Adam adds `si-mcp-server`: change sets, components, functions, actions, and
   AWS schemas.
 - **Aug 4:** the `si-ai-agent` repo packages Claude Code with one big `CLAUDE.md` and the MCP
-  server in Docker.
+  server in Docker. The server also ships `/discover`, an MCP *prompt*: reusable instructions
+  that come with the tools, an early form of a skill.
 - **Aug 14–27:** hints pile up in that file: IAM, the AWS account schema, “check your work”.
 
 > The only way to interact with System Initiative is through the system-initiative MCP server.
@@ -10223,6 +10269,42 @@ Paul Stack, “AI Agent Integration for SI CLI”, systeminit/si, 21 Nov 2025
 The work shifted from the API to packaging context for the agent. Launch coverage: BusinessWire
 (27 Aug 2025) and InfoQ (9 Sep 2025), which quotes Adam: "Starting today, the way you will build
 infrastructure automation is AI Native. You'll prompt the agent..."
+-->
+
+---
+hideInToc: true
+class: compact-table
+---
+
+# While the agent used MCP, what was conduit building?
+
+A second track in SI's weekly demos: SI's data as files, and a CLI to sync them.
+
+| Demo | What it showed |
+| --- | --- |
+| **Oct 6** | Victor: assets written as folders of files, pushed to SI from a CLI |
+| **Oct 21** | `scaffold` and `push`, with create and update (Victor); shell completions (Fletcher) |
+| **Oct 27** | `project init`: a conduit root, found from any subdirectory, “a bit like cargo init” |
+| **Nov 3** | `remote schema pull`, and a push that sends only what changed (Victor) |
+| **Nov 17** | Conduit and the template CLI become one `si` binary (Paul) |
+| **Dec 15** | Workspace, secret, agent and discovery, all without leaving the CLI (Paul) |
+
+> You should be able to author those things on the file system. You should be able to use LLMs
+> to do it.
+
+<div class="text-xs opacity-70 mt-1">
+
+Adam Jacob, System Initiative weekly demo, 6 October 2025
+
+</div>
+
+<!--
+Adam on Oct 6 went on: "You should be able to talk directly to the system. It should sync
+bidirectionally." On Oct 21, after Wendy's MCP authoring demo: "work on something live, see it
+happen, then slurp it down into conduit, store it in Git." Fletcher on Nov 3: the starting point was
+"to help with some of our authoring experience ... but we have larger ambitions for like what it
+could be used for." Victor on Nov 24 pointed to an open-source repo of DigitalOcean assets "of how
+working with conduit should look like", based mostly on keeb's work.
 -->
 
 ---
@@ -10290,6 +10372,66 @@ with files in a git repository" and a powerful CLI. Swamp's first commit was 28 
 design/agent.md said "The primary method for working with swamp is through an AI agent. Each
 repository will have skills dedicated to working with swamp, through the cli". Adam wrote the first
 skills on 29 Jan (PRs #31–#33).
+-->
+
+---
+hideInToc: true
+routeAlias: files-in-the-repo
+class: compact-table
+---
+
+# What is swamp's “files in the repo” design?
+
+A swamp repo is a plain directory in git. Everything but `.swamp/` is text you commit and review:
+
+| Path | What it holds |
+| --- | --- |
+| `.swamp.yaml` | Marks the repo: repo ID, trust list, agent tools |
+| `models/<type>/<name>.yaml` | Definitions: a behavior's arguments; secrets as `vault.get` |
+| `workflows/*.yaml` | Steps, and the data each passes on |
+| `extensions/models/*.ts` | Behavior types the agent writes: Zod schemas and methods |
+| `vaults/<type>/<id>.yaml` | Vault settings, not the secret values |
+| `CLAUDE.md` | What the agent knows, with repo skills in `.claude/skills/` |
+| `.swamp/` | Every run's data, logs and audit. **Not in git**: share it with a datastore |
+
+No server needed: the agent uses the `swamp` CLI and these files, and git is the history.
+
+<!--
+Checked on swamp 20261123 in a fresh `swamp repo init`: the managed .gitignore ignores `.swamp/`
+("Runtime data (not needed in version control)"), `.swamp-sources.yaml` and local Claude settings.
+local_encryption secrets live under `.swamp/secrets/`. Teams share run data with `swamp datastore
+setup` (S3 and extension datastores) or `swamp serve`, not with git.
+
+This moved after launch. On 25 Feb 2026 the team suggested committing everything but telemetry and
+the keyfile; bixu pushed back that 280 generated files buried the PR diff. The default now keeps
+definitions, workflows and extensions in git and run data out of it.
+-->
+
+---
+hideInToc: true
+class: compact-table
+---
+
+# How did conduit anticipate it?
+
+Conduit put SI's data in files. Swamp made the files the source of truth.
+
+| | Conduit (Oct – Dec 2025) | Swamp (2026) |
+| --- | --- | --- |
+| On disk | One folder per asset: schema code and its functions | Behaviors (`.ts`), definitions and workflows (YAML) |
+| Project root | A conduit root file, like a git repo | `.swamp.yaml` |
+| Source of truth | SI's hosted graph; the files are a copy you push and pull | The repo; nothing to sync with |
+| The agent | Works separately, through MCP | Uses the same CLI and the same files |
+| Git | “store it in Git” was the plan | Definitions, workflows and extensions are ordinary commits |
+
+Swamp kept conduit's half (files and a CLI) and the skills from the agent's half, and dropped
+the server both of them talked to.
+
+<!--
+Sources: SI weekly demos, Oct 6 to Dec 15, 2025 (Victor Bustamante, Fletcher Nichol, Paul Stack,
+Adam Jacob). The conduit root works "just like a git repo": commands run from any subdirectory
+know where the project is (Victor, Nov 3). Push compared local files with HEAD in SI and unlocked
+only what changed; the copy in SI stayed authoritative.
 -->
 
 ---
