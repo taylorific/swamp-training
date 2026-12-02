@@ -11820,6 +11820,50 @@ CEL (data.query()) and in methods (context.queryData()).
 
 ---
 hideInToc: true
+class: compact-table
+---
+
+# Why does the agent query saved data?
+
+Darklang let you write code against real values. Swamp's data layer does that for the agent.
+
+| Darklang's traces | Swamp's data |
+| --- | --- |
+| Stores “basically every request” | Saves each method run's output |
+| Shows each expression's real value | `swamp data query --select` returns real values |
+| Send a request, then write the handler | Run `sync`, then write a step against `data.latest(...)` |
+| “You can go back in time easily” | Version 2 never overwrites version 1 |
+
+Without saved data, SI's agent listed everything and read it all:
+
+> It has to go and list and then read a whole bunch of different components … essentially doing
+> the search by itself.
+
+<div class="text-xs opacity-70 mt-1">
+
+John Keiser, System Initiative weekly demo, 6 October 2025
+
+</div>
+
+<!--
+Darklang: docs.darklang.com/discussion/trace-driven-development ("you'll see all expressions
+evaluated for that request"; the left-hand values are "live values"), and Paul Biggar, "Evolving
+Dark's tracing system", blog.darklang.com, 28 Jul 2020: "Dark stores basically every request that is
+made to it", "start by making a request to the non-existent handler", "you don't need to start it,
+you can go back in time easily, you don't need print statements". Retention then: the last 10
+requests plus any from the last week. The docs' limit: "you can only write code for existing
+traces". Swamp has the same shape: run the method before you wire a step to its output.
+
+SI: Brit's MCP server (May 12, 2025) blew the context window by listing every asset; John Keiser's
+search API (Oct 6, 2025) was built so Claude could "more quickly get the components it's looking
+for", and he prototyped returning only the attributes asked for. Swamp's CLAUDE.md tells the agent
+to reuse data instead of fetching it again.
+
+The mapping is mine; neither project cites the other.
+-->
+
+---
+hideInToc: true
 routeAlias: what-deterministic-means
 class: compact-table
 ---
