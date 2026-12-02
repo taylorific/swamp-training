@@ -10364,6 +10364,11 @@ works is surprising at first but is a key insight in how you use AI for this kin
 - Nov 3 demo, Victor: push compares with HEAD and unlocks only what changed, with a dry run. Adam:
   "You can already tell how the CI loop is going to work there ... Make me the change set. Send me
   the link. Let me review it."
+- Nov 10 demo, Victor: overlays in conduit. Functions bound to a schema rather than a variant let
+  users "transform schemas without actually changing the whole thing", such as adding an action to
+  the built-in Region. Pull writes an overlays/ folder; push skips built-ins; a separate
+  `remote schema overlay push` sends only the overlays. Adam: "great to be able to extend built-ins
+  in that way".
 -->
 
 ---
@@ -10403,6 +10408,47 @@ baseline that you want and then you can reuse that baseline over and over again"
 
 Nov 17: Paul folds the template CLI and conduit into one `si` binary. The swamp column is my
 mapping, not something SI said.
+-->
+
+---
+hideInToc: true
+class: compact-table
+---
+
+# How do you test a behavior without the cloud?
+
+Paul, Nov 5, 2025: “I got fed up of not being able to write tests for functions in System Initiative.”
+
+| Paul's SI test runner | Swamp |
+| --- | --- |
+| `defineTests()` beside the function | `Deno.test` beside the behavior |
+| `input.domain`: fake component data | `createModelTestContext()` with fake args |
+| `mockExec().command("aws ec2 …")` | A stub client passed in place of the real SDK |
+| Mocks served by a small Docker container | Nothing to run; the context is in memory |
+| `validate(result)` | Check written data, logs and events |
+| — | A smoke test of create to delete on the real API |
+
+Mocks make tests fast. The smoke test catches what mocks can't.
+
+<!--
+Paul Stack (Stack72) in SI's Discord, Nov 5, 2025, with a qualification for an AMI lookup: three
+tests ("succeeds when query returns correct ImageId", "fails when multiple images match and
+UseMostRecent is false", "fails when region is not specified"), about 85 ms each, "Submitting tests
+to http://localhost:8081". "It comes with a tiny docker container that you can run for the mocks
+server." It shipped the next day as bin/si-function-tester in systeminit/si (Nov 6, 2025): a
+`si-test <directory>` command that pairs each `*.test.ts` with its function and mocks `siExec` and
+`requestStorage`, for actions, management, codegen, qualification, attribute and authentication
+functions. Paul demoed it on Nov 10: attribute functions are "probably the most difficult style of
+function in our system today because they compute data", and "right now it runs as a Docker
+daemon. Definitely don't want that to be the case." Swamp's in-memory test context is the version
+without the daemon.
+
+Swamp: `jsr:@swamp-club/swamp-testing` provides createModelTestContext() with storedResources (seed
+earlier data so sync and update can be tested), getWrittenResources(), getLogs() and getEvents().
+The swamp skill's smoke-test protocol runs list, read, create, update and always delete against the
+real API, because "tests with mocked responses can't catch" problems such as Content-Type
+mismatches. Like conduit and Adam's templates, this moved part of SI's loop onto the developer's
+machine; swamp keeps the whole loop there.
 -->
 
 ---
