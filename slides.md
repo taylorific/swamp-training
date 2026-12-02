@@ -10456,6 +10456,46 @@ hideInToc: true
 class: compact-table
 ---
 
+# What happened to Tony's Chips?
+
+SI's “best practices” reference app (Oct 2025): a shop for potato chips, built with Claude.
+
+| Piece | What it did | Where it went |
+| --- | --- | --- |
+| Build log | Each session's prompts, committed | — |
+| PR stacks | Every PR deployed its own stack for review | — |
+| Infraflags | Block a deploy until its infrastructure exists | Workflow guards and approval gates |
+| Policy bot | Markdown policies checked against SI | SI's policy feature; `assert` steps |
+| Its CD pipeline | Needed templates SI didn't have | Adam's dynamic templates, Nov 2025 |
+
+The end-to-end demo promised on Nov 19 never shipped. SI moved to swamp, and the repos are archived.
+
+<!--
+systeminit/tonys-chips (created Oct 9, 2025; 83 PRs to Oct 24, mostly Paul Stack, with Adam on
+infraflags and the policy checker) and systeminit/tonys-chips-agent. Both are archived.
+
+Adam, Oct 21 demo: "the most like best practices version of a complete production deployment with
+System Initiative that we could build", with a database that needs migrations, an API tier, a web
+tier and load balancers. The build-log/ folder has "all the prompts I went through and like what
+the steps were". Infraflags: "kind of like a feature flag. It probably behaves a little more like a
+gate". The policy bot ran in a GitHub Action and opened an issue with a report; policy/vpc-cidr.md
+was reused in Nick and John's policy demo on Jan 12, 2026 ("borrowed from Tony's chips").
+
+Adam, Nov 3: "we've been doing this work to try to build out an infrastructure that does like a
+continuous delivery with all the best practices ... the existing template functionality ... just
+wasn't quite powerful or intuitive enough."
+
+Discord, Nov 19, 2025: Sergey asked for Tony's Chips "as a separate end to end demo - just to send
+it to higher up's"; keeb: "we are going to do exactly that. it's a huge priority for us ... i've
+been busy so it is not going as fast as i want it to". No commits to main after Oct 24. The "where
+it went" column for swamp is my mapping, not something SI said.
+-->
+
+---
+hideInToc: true
+class: compact-table
+---
+
 # Why did SI split its `CLAUDE.md` into skills?
 
 Because the agent loaded all of it, every time. On **Jan 2, 2026** Paul replaced the ~27 KB
