@@ -10361,6 +10361,48 @@ works is surprising at first but is a key insight in how you use AI for this kin
 - Dec 8 demo, Victor: the LLM-generated assets gave no "good way to ... get updates", so they were
   ported into Clover, which found 13 more DigitalOcean resources. See "What did SI try for accurate
   models?".
+- Nov 3 demo, Victor: push compares with HEAD and unlocks only what changed, with a dry run. Adam:
+  "You can already tell how the CI loop is going to work there ... Make me the change set. Send me
+  the link. Let me review it."
+-->
+
+---
+hideInToc: true
+class: compact-table
+---
+
+# Where did swamp's run model come from?
+
+Adam's templates, Nov 2025: run “more from outside the system than inside”.
+
+| SI template (Nov 3 and 10) | Swamp |
+| --- | --- |
+| An exported TypeScript function | An extension behavior: TypeScript and Zod |
+| Typed inputs from a YAML file | Definitions; workflow `--input` |
+| A search for the baseline set of components | Data queries in CEL |
+| The baseline cached to a YAML file for git | Versioned data snapshots |
+| Rename and transform: web servers 1 to 10 | The factory pattern |
+| Diff with what exists: “two updates, seven deletes” | Idempotent workflows and drift reports |
+| Run by a CLI that talks to SI | The whole product |
+
+Conduit gave swamp its files. The templates gave it code that runs over data and converges.
+
+<!--
+Adam Jacob in SI's weekly demos. Nov 3, 2025: the existing template feature "just wasn't quite
+powerful or intuitive enough. And so we've been working on building a different way to do it where
+those things happen more from outside the system than inside." On the cached baseline: "you could
+check all this into git, right? And then now you have this like file filled with components and
+their attributes and resources one to one to how they exist sort of in your workspace."
+
+Nov 10: templates take "declarative data, look at a set of information in the back end, then
+transform it, and then apply those changes in an idempotent way ... inside of a change set". The
+first rerun found "no creates, no updates, no deletes"; after changing 10 web servers to 3, "two
+updates, seven deletes". AWS tags need a helper because they are "arrays of maps for reasons that
+are beyond the comprehension of mortal men". A cached baseline lets you "take a snapshot of the
+baseline that you want and then you can reuse that baseline over and over again".
+
+Nov 17: Paul folds the template CLI and conduit into one `si` binary. The swamp column is my
+mapping, not something SI said.
 -->
 
 ---
