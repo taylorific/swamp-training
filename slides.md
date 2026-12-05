@@ -5946,6 +5946,16 @@ Grafana dashboard and alert management through the API.
 </div>
 </div>
 
+<v-click>
+
+<div class="text-sm mt-2">
+
+**A second opinion:** Marc Netterfield of Grafana Labs rates AI as only okay at dashboards, but very fast.
+
+</div>
+
+</v-click>
+
 <!--
 From the swamp Discord, 5 March 2026, 6:47–7:59 PM. keeb asked bixu "did my grafana extension work
 for you?"; bixu's worry was the quote at the top. Ask the room to guess before the click.
@@ -5956,6 +5966,10 @@ Good foundational dashboard."). He fed a comment from his second post into his C
 "it made my dashboards better". That evening he updated @keeb/grafana for bixu's use case: the
 extension is a building block (see "Do you swamp repo init every folder you touch?"), so one fix
 reaches everyone who pulls it. Source: github.com/keeb/swamp-grafana.
+The second click: Marc Netterfield (Advisory Solutions Engineer, Grafana Labs) commenting on keeb's
+15 Feb 2026 LinkedIn post. He has built dashboards for over a decade and starts his own from
+Grafana Assistant. Use it to ask whether "fast" is the same as "good": the agent gets a
+foundational dashboard in minutes, and a person who knows the data still decides what belongs on it.
 -->
 
 ---
