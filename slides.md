@@ -779,6 +779,740 @@ managed section, such as `.env` if you keep tokens like `WEBHOOK_SECRET` in a fi
 
 ---
 layout: section
+routeAlias: first-principles
+---
+
+<div class="phase-badge">Phase 1 · Install swamp</div>
+
+# Rebuild Swamp from Scratch
+
+<!--
+Before the roles table in Who Does What, build swamp up from nothing: an agent with a shell, plus one
+piece each time something breaks without it. By the end the room has derived swamp's parts instead
+of being told them.
+
+Running example: Nick Stinemates (keeb), "Building Infrastructure Automation with Claude and Swamp",
+keeb.dev, 3 Feb 2026. The prompt was "Describe my Proxmox infrastructure. Go as deep as you need to.
+Use swamp. Build what you need." The post predates the model → behavior rename, so its commands say
+`swamp model method run`; the slides use today's `swamp behavior run`.
+
+Quotes are from the Swamp Club #discussion channel, Feb–Mar 2026.
+-->
+
+---
+hideInToc: true
+routeAlias: smarter-agent
+---
+
+# Does swamp make the agent smarter?
+
+In February, ssd113 asked the swamp team on Swamp Club:
+
+> is the idea of swamp that you've kinda taken the underlying data model from SI but now Claude takes
+> the wheel for a lot of the actual mutation?
+
+<v-click>
+
+> **keeb:** for creating it. not necessarily for running it
+
+> **Adam:** It's more like saying: how would you build automation that can work reliably at the same
+> speed agents can write software
+
+Swamp doesn't make the agent smarter. Swamp changes what the agent's work turns into. The next slides
+answer Adam's question one piece at a time, starting with no swamp at all.
+
+</v-click>
+
+<div class="text-xs opacity-70 mt-1">
+
+Swamp Club #discussion, 17 Feb 2026
+
+</div>
+
+<!--
+Misconception: swamp is an agent, or a better prompt. Ask the room to guess keeb's answer first.
+
+Stack72 added in the same thread: "the system is also 100 times more extensible!" Adam went on:
+"a lot of the things SI did are useful to that end (validations, typed models) but most everything
+else had to change (relationship to data, execution engine, workflow first rather than model
+first, etc)". Where Swamp Came From covers that history.
+-->
+
+---
+hideInToc: true
+routeAlias: agent-and-shell
+---
+
+# Start with an agent and a shell. What breaks?
+
+```mermaid {scale: 0.7}
+flowchart LR
+    Y["<i>You</i>"] -->|"Describe my Proxmox<br/>infrastructure"| A["<i>Agent</i>"]
+    A -->|"curl, ssh,<br/>one-off scripts"| P["<i>Proxmox</i>"]
+    P -->|"text output"| A
+    A -->|"“done”"| Y
+```
+
+Guess before the reveal: what goes wrong the second time you ask?
+
+<v-clicks>
+
+- **Next week:** the agent works out Proxmox's ticket login, CSRF token and self-signed certificate again, from scratch
+- **Three hours in:** the context window is the only memory. walterheck, on Swamp Club: *“after a while
+  it totally forgets that it has swamp, so it just proposes fixes directly on the server”*
+- **“Done”:** the agent's claim. Nothing records what actually ran
+- **A teammate:** gets nothing. The work lives in your chat history
+
+</v-clicks>
+
+<v-click>
+
+**Each piece of swamp on the next slides fixes one of these.**
+
+</v-click>
+
+<!--
+walterheck had swamp installed and still lost it to a long session (17 Feb 2026). keeb's advice in
+reply: "rule of thumb is 1 task for the llm. Use plan mode to.. plan the task. Then let it execute.
+Then /clear and go again for the next one". Swamp's answer is to keep the important parts out of the
+context window.
+-->
+
+---
+hideInToc: true
+routeAlias: fp-behavior
+---
+
+# Where should the agent's work go so it isn't redone?
+
+Into a file that a program runs. keeb's agent found that swamp had nothing for Proxmox: *“No models,
+no auth, no API bindings.”* So the agent wrote one.
+
+```mermaid {scale: 0.7}
+flowchart LR
+    A["<i>Agent</i><br/>writes TypeScript"] -->|"once"| F["<b>proxmox_api.ts</b><br/>type proxmox/api<br/>authenticate · listVms · getVm"]
+    F -->|"every run"| S["<i>swamp</i><br/>compiles with Deno,<br/>runs a method"]
+    S --> P["<i>Proxmox</i>"]
+```
+
+<v-click>
+
+**Piece 1: the behavior type.** The login dance becomes the `fetchWithCurl()` helper, written once.
+After the helper existed, keeb says, each new method was “trivial.” Next week the agent doesn't
+re-derive anything:
+
+```bash
+swamp behavior run proxmoxAuth listVms
+```
+
+</v-click>
+
+<!--
+keeb's post: "Claude writes the TypeScript code; swamp compiles, validates, and executes it."
+The file was extensions/models/proxmox_api.ts (today's path is extensions/behaviors/). It grew to
+about 1,500 lines. Built-in types such as command/shell weren't enough because Proxmox auth is a
+POST for a session ticket, then a cookie plus a CSRF token on every later call.
+
+You write a behavior type by hand in Writing a Behavior by Hand.
+-->
+
+---
+hideInToc: true
+routeAlias: why-typescript
+---
+
+# Did swamp pick TypeScript because agents write TypeScript best?
+
+The agent from the last slide wrote `proxmox_api.ts` in TypeScript, and swamp ran the file with Deno.
+In November, mellens asked on Swamp Club:
+
+> Is this why swamp is Typescript (mostly) ? It's more malleable so LLMs can write and change it easier?
+
+<v-click>
+
+> **Stack72:** No no we just chose Deno / TypeScript as we were happy with the results we got when we
+> wrote a SI CLI
+
+The choice came from experience, not a theory about LLMs. The same night, Stack72 said what he
+*didn't* want:
+
+> **Stack72:** IMO Rust is not the right language for LLMs - the speed you can move and the
+> compilation times for different sets of work across work trees makes me feel it's not right
+
+</v-click>
+
+<div class="text-xs opacity-70 mt-1">
+
+Swamp Club #meta, 5–6 Nov 2026
+
+</div>
+
+<!--
+Misconception: there was a grand theory behind the language. mellens was replying to the Rust
+comment; the real answer is "we used it before
+and it worked." System Initiative's CLI (bin/si in systeminit/si: deno.json and main.ts) and its MCP server
+(stack traces show /tmp/deno-compile-si-mcp-server) were both Deno. Paul's SI CLI demo was in the
+weekly demos posted 1 Dec 2025; swamp's first commit, "feat: initial project setup for swamp CLI",
+followed on 28 Jan 2026.
+
+The next slides work out from first principles what TypeScript and Deno give swamp, from swamp's
+own source. Note the move off Deno coming in 2027 ("Will swamp still run on Deno a year from now?").
+-->
+
+---
+hideInToc: true
+routeAlias: fp-language-needs
+class: compact-table
+---
+
+# What does the agent need from the language?
+
+Work backwards from the loop the agent runs all day: **write a file, run the file, read the error,
+fix the file.**
+
+<v-click>
+
+| The agent needs | TypeScript on Deno gives |
+| --- | --- |
+| To run the file it just wrote, right away | Deno runs `.ts` directly: no compile step, no build folder |
+| Mistakes caught before the run | `deno check` reads the type labels; editors flag errors as you type |
+| Shapes a program can check **while running** | Zod: one schema is both the TypeScript type and the run-time check |
+| A library without a setup step | `import { z } from "npm:zod@4"`: the version sits in the import line |
+| Tests, a formatter and a linter | `deno test`, `deno fmt` and `deno lint`, all in one binary |
+
+</v-click>
+
+<v-click>
+
+Each row cuts a step from the loop. Over a 1,500-line file like keeb's, written one method at a time,
+those steps add up. That's Stack72's point about Rust's compile times.
+
+</v-click>
+
+<!--
+TypeScript's type labels vanish when the code runs, which is why swamp also needs Zod. The room sees
+that for real later: "If minBytes is typed as a number, how does "abc" get in?".
+-->
+
+---
+hideInToc: true
+routeAlias: fp-smallest-file
+---
+
+# What's the smallest file swamp can run?
+
+One import and one plain object. No swamp SDK, no `package.json`, no build:
+
+```ts {1|3|4-6|7-15|all}{maxHeight:'300px'}
+import { z } from "npm:zod@4";                  // the only import
+
+export const behavior = {                       // a plain object swamp reads
+  type: "@acme/proxmox",
+  version: "2026.12.05.1",
+  globalArguments: z.object({ host: z.string(), user: z.string() }),
+  methods: {
+    listVms: {
+      description: "List every VM on the node",
+      arguments: z.object({}),
+      execute: async (args, context) => {
+        // call the Proxmox API, save the answer with context.writeResource(...)
+        return { dataHandles: [] };             // what the method saved
+      },
+    },
+  },
+};
+```
+
+<v-click>
+
+Swamp reads the schemas **before running any code**, so `swamp behavior type describe` shows the
+settings without calling Proxmox. *“Zero swamp imports - just export a plain object with Zod
+schemas”*, as the release notes put it on 30 January 2026, two days after swamp's first commit.
+
+</v-click>
+
+<!--
+Release notes: Swamp Club #announcements, 30 Jan 2026, PR #62 "User-Defined Models". Today the
+export is `export const behavior` (older code says `export const model`), and the file lives in
+extensions/behaviors/. The full version of this shape, with resources and writeResource, is
+@training/file-check in Writing a Behavior by Hand.
+
+Checked on swamp 20261123.163311.0: this exact file in extensions/behaviors/ loaded,
+`swamp behavior type describe @acme/proxmox` listed host, user and listVms, and `swamp behavior run`
+succeeded. Without the `return { dataHandles: [] }` line the run fails with "Cannot read properties
+of undefined (reading 'dataHandles')".
+-->
+
+---
+hideInToc: true
+routeAlias: fp-schemas
+---
+
+# How does the next step know the answer is right?
+
+A script prints whatever text it prints. The next step has to guess the format.
+
+```mermaid {scale: 0.7}
+flowchart LR
+    I["settings"] --> C1{"<i>Zod</i><br/>input schema"}
+    C1 -->|"ok"| M["method<br/>runs"]
+    C1 -->|"wrong"| X1["refused before<br/>Proxmox is called"]
+    M --> C2{"<i>Zod</i><br/>output schema"}
+    C2 -->|"ok"| D["saved"]
+    C2 -->|"wrong"| X2["<b>warning</b>,<br/>still saved"]
+```
+
+<v-click>
+
+**Piece 2: schemas.** Every behavior type declares the shape of its settings and its output. A
+setting of the wrong type is refused before the API call. A wrong answer is saved **with a
+warning**, so read your warnings. keeb: *“Swamp provides the schema validation, method execution
+runtime, and state persistence.”*
+
+</v-click>
+
+<!--
+The room sees both for real in "Break the behavior: bad settings" and "Break the behavior: bad
+output". Checked on swamp 20261123.163311.0: `host: 5` was refused before execute ran; a
+wrong-typed output logged "data does not match schema" and was saved anyway. Gap: a required
+setting left out of a hand-edited definition YAML passed `swamp behavior validate` and `run`;
+`swamp behavior create --global-arg` does refuse it. Filed as https://swamp-club.com/lab/5445. Adam called validations and typed models the parts of System Initiative that carried
+over to swamp.
+-->
+
+---
+hideInToc: true
+routeAlias: fp-ts-to-method
+---
+
+# How does swamp turn a `.ts` file into a running method?
+
+Guess: does swamp need Deno installed on your machine?
+
+<v-click>
+
+```mermaid {scale: 0.6}
+flowchart LR
+    F["<b>proxmox.ts</b><br/>extensions/behaviors/"] --> B["<i>Deno inside swamp</i><br/>deno bundle<br/>→ one JS module"]
+    B --> Z["Zod import<br/>rewired to<br/>swamp's own Zod"]
+    Z --> I["import()<br/><i>cached by the<br/>bundle's bytes</i>"]
+    I --> T["registered<br/>behavior type"]
+    T --> R["<b>swamp behavior run</b><br/>Zod checks settings<br/>→ execute<br/>→ Zod checks output<br/><i>(warns)</i>"]
+    R --> D[".swamp/data"]
+```
+
+No. The `swamp` binary carries its own copy of Deno and unpacks the copy the first time it bundles
+an extension. If that copy fails a health check, swamp falls back to a `deno` on your `PATH`.
+
+</v-click>
+
+<!--
+From swamp's source (main, Dec 2026):
+- src/infrastructure/runtime/embedded_deno_runtime.ts: extracts the embedded deno once, clears macOS
+  extended attributes, runs `deno --version` as a health check, falls back to system deno.
+- src/domain/models/bundle.ts: runs `deno bundle --platform deno` (esbuild underneath), then rewrites
+  the zod import to globalThis.__swamp_zod so swamp and the extension share one Zod instance. Two
+  instances broke schema checks in the compiled binary (reported on Swamp Club, 16 Mar 2026).
+- src/domain/extensions/extension_loader.ts: identical bundle bytes map to one module URL, so an
+  unchanged extension reuses the cached module and a changed one loads fresh.
+PR #452 (24 Feb 2026) embedded the deno binary, because Deno.bundle() isn't available inside a
+compiled binary.
+
+Checked on swamp 20261123.163311.0 (macOS arm64): with ~/.swamp/deno moved aside and no deno on
+PATH, `swamp behavior run` re-extracted deno 2.9.8 to ~/.swamp/deno and the run succeeded. With
+--log-level debug, loading an extension logs "Installed Zod global (globalThis.__swamp_zod)".
+-->
+
+---
+hideInToc: true
+routeAlias: fp-one-binary
+---
+
+# How does swamp itself ship as one file?
+
+Swamp is a TypeScript program too. `deno compile` turns the program into one executable per platform:
+
+```mermaid {scale: 0.65}
+flowchart LR
+    SRC["swamp's TypeScript<br/>src/ · main.ts"] --> C["<b>deno compile</b><br/>--target per OS<br/>and CPU"]
+    SK[".claude/skills<br/><i>what repo init installs</i>"] --> C
+    DN["a Deno binary<br/><i>for bundling extensions</i>"] --> C
+    SDK["app SDK and client"] --> C
+    C --> BIN["<b>swamp</b><br/>one file: macOS, Linux,<br/>Windows"]
+```
+
+<v-click>
+
+That's why installing swamp is one download, with no Node.js and no `node_modules`. The same
+binary carries the skills that `swamp repo init` copies into your repo.
+
+</v-click>
+
+<!--
+From scripts/compile.ts: `deno compile --unstable-bundle --unstable-net --exclude-unused-npm` with
+`--include .claude/skills`, `--include resources/deno`, `--include packages/app-sdk`,
+`--include packages/client`, plus the dashboard and app platform when they're built; `--target` for
+cross-compiling. `deno task compile` in the swamp repo runs it.
+
+Checked in the installed binary (20261123.163311.0, 248 MB): its embedded Deno metadata has unstable
+features ["bundle","net"] and the .claude/skills and packages/app-sdk paths.
+-->
+
+---
+hideInToc: true
+routeAlias: fp-sandbox
+class: compact-table
+---
+
+# Does Deno sandbox an extension you pull?
+
+Deno is famous for permissions: code can't read files or use the network unless you allow it. Does
+an extension from the registry run locked down?
+
+<v-click>
+
+No. The extension runs **inside swamp's own process**, with swamp's permissions:
+
+| `deno compile` grants swamp | So an extension can |
+| --- | --- |
+| `--allow-read`, `--allow-write` | Read and write your files |
+| `--allow-net` | Reach any host |
+| `--allow-run` | Start any program |
+| `--allow-env`, `--allow-sys`, `--allow-ffi` | Read environment variables and call system libraries |
+
+`swamp extension pull` scans the code and **warns** about patterns like `Deno.Command` calls, then
+installs the extension. That's a lint, not a sandbox. **Choose whose
+code you run:** that's what collectives and the trust list are for.
+
+</v-click>
+
+<!--
+Misconception: "it's Deno, so it's sandboxed." compileArgs() in scripts/compile.ts lists the flags
+individually ("not --allow-all, to avoid auto-granting future permission categories"), but every
+extension is import()ed into the same process. The safety scan is
+src/domain/extensions/extension_safety_analyzer.ts; a bundle with error-level findings is uninstalled
+before it's imported (bundle_safety_refusal.ts). Trust is covered in Sharing Through a Collective.
+
+Checked on swamp 20261123.163311.0: the binary's Deno metadata grants allow_read, allow_write,
+allow_net, allow_run, allow_env, allow_sys and allow_ffi with empty lists (no limit). A local
+extension read /etc/hosts, wrote outside the repo, read $HOME, ran `uname`, fetched example.com and
+read the hostname. `swamp extension pull @taylor/webshot` printed "Safety warnings: ... uses
+Deno.Command() to spawn subprocesses" twice and installed the extension. `extension push --dry-run`
+also flagged a 100+ character base64 string.
+-->
+
+---
+hideInToc: true
+routeAlias: fp-data
+---
+
+# Where does the answer go after the run?
+
+keeb's `fullInfrastructureScan` returned 1 node, 3 storage pools and 9 VMs with their full
+configuration. Then the chat ended.
+
+<v-click>
+
+```mermaid {scale: 0.65}
+flowchart LR
+    R["method run"] --> D["<b>.swamp/data</b><br/>v1 · v2 · v3<br/><i>every version kept</i>"]
+    D -->|"swamp data query"| A["<i>Agent</i><br/>answers your next question"]
+    D -->|"CEL expression"| W["<i>Next workflow step</i>"]
+    D -->|"swamp dashboard"| Y["<i>You</i>"]
+```
+
+**Piece 3: saved data.** Each run's output is stored, versioned and queryable. Later questions about
+the homelab came from stored data, not another scan.
+
+> **Stack72:** basically .swamp gives our agent the details it needs to help make the right changes
+
+</v-click>
+
+<div class="text-xs opacity-70 mt-1">
+
+Swamp Club #discussion, 25 Feb 2026
+
+</div>
+
+<!--
+Adam, 28 Mar 2026: "the data the models write being available to later invocations and other
+models/workflows should be powerful. Last night I did this for a debugging loop and it was
+fabulous. Just had the agent bounce between the debug workflow and the problem."
+Doug Schaefer, same thread: "the context data lake you get from swamp is amazing".
+
+Your Data covers provenance and where the data is stored.
+-->
+
+---
+hideInToc: true
+routeAlias: fp-workflow
+---
+
+# How do several steps run in the same order every time?
+
+The agent can run `authenticate`, then `listVms`, then `getVmConfig`. Will it run them in the same
+order next time, and pass the same values along?
+
+<v-click>
+
+```mermaid {scale: 0.65}
+flowchart LR
+    S1["authenticate"] -->|"ticket"| S2["listVms"]
+    S2 -->|"VM ids"| S3["getVmConfig<br/><i>for each VM</i>"]
+    S3 --> D["saved data"]
+```
+
+**Piece 4: the workflow.** A YAML file fixes the order. CEL expressions pass one step's saved data to
+the next.
+
+> **Stack72:** the workflows themselves SHOULD be deterministic - it will always evaluate the steps
+> in the specific order
+
+> **Adam:** given swamp models method gets to choose its own guarantees. So for things that make
+> sense to have be idempotent and convergent, they can be, and for things that aren't, they don't
+> have to be.
+
+</v-click>
+
+<div class="text-xs opacity-70 mt-1">
+
+Swamp Club #discussion, 17 Feb 2026
+
+</div>
+
+<!--
+dkliban asked the question: if the steps to get there aren't always the same, are workflows
+deterministic? Order is fixed; what each method does is up to that method. When a run fails,
+Stack72: "if the agent runs the workflow tell it to iterate, if you run the workflow manually, tell
+the agent to check the last execution to figure it out".
+-->
+
+---
+hideInToc: true
+routeAlias: fp-vault
+---
+
+# Where does the Proxmox password go?
+
+Not in the prompt, and not in a YAML file in git. The definition holds a **reference**:
+
+```yaml
+password: '${{ vault.get("proxmox-vault", "password") }}'
+```
+
+<v-click>
+
+```mermaid {scale: 0.65}
+flowchart LR
+    G["<i>git</i><br/>sees the reference"] --- Y["<b>definition YAML</b><br/>vault.get(…)"]
+    Y --> S["<i>swamp</i><br/>at run time"]
+    V["<b>vault</b><br/>encrypted value"] -->|"password"| S
+    S --> M["method<br/>logs in to Proxmox"]
+```
+
+**Piece 5: the vault.** Swamp looks up the value when the method runs. The YAML file and git only
+ever see the reference.
+
+keeb hit a swamp bug where the vault expression failed, so the agent put the password straight into
+the behavior's settings for that session. keeb's verdict: *“not ideal.”* That's the problem the vault
+exists to prevent.
+
+</v-click>
+
+<!--
+The vault bug was in execution_service.ts and was left as a known issue in the post. Checked on swamp
+20261123.163311.0: a local_encryption vault plus this quoted `vault.get` line in a definition gave
+the method the secret at run time, and the value appeared nowhere in models/, vaults/ or workflows/. Keeping
+Secrets covers vaults, sensitive output fields and 1Password.
+-->
+
+---
+hideInToc: true
+routeAlias: fp-skills-audit
+---
+
+# How does the agent learn swamp, and how do you check the agent's work?
+
+The pieces so far only help if the agent uses them instead of a shell.
+
+<v-click>
+
+```mermaid {scale: 0.65}
+flowchart LR
+    I["swamp repo init"] --> K["<b>Skills + CLAUDE.md</b><br/>how to use swamp"]
+    K --> A["<i>Agent</i>"]
+    A -->|"swamp …"| S["<i>swamp</i>"]
+    A -->|"ssh, curl, …"| X["direct commands"]
+    S --> AU["<b>swamp audit</b><br/>2 swamp, 1 direct"]
+    X --> AU
+```
+
+**Piece 6: skills and audit.** Skills teach the agent swamp before your first prompt. The audit hook
+records every shell command the agent runs, so you can see which ones went around swamp.
+
+> **Stack72:** it's only something for local machinces to help you see what swamp ran vs what the LLM
+> ran directly
+
+</v-click>
+
+<div class="text-xs opacity-70 mt-1">
+
+Swamp Club #discussion, 3 Mar 2026
+
+</div>
+
+<!--
+In keeb's memory-upgrade task, the agent used swamp to find the game servers' IPs, then SSH'd in to
+stop the games before resizing the VMs. Those SSH commands are what audit counts as "direct".
+Stack72 on why audit exists: "sometimes people got unexpected results and didn't know if it was a
+swamp issue or an LLM issue". Setting Up covers repo init, the rules and swamp audit.
+-->
+
+---
+hideInToc: true
+routeAlias: fp-whole-machine
+---
+
+# Put the pieces together: who does what?
+
+```mermaid {scale: 0.62}
+flowchart LR
+    Y["<i>You</i><br/>state a goal"] --> A["<i>Agent</i><br/>reads skills,<br/>writes code,<br/>reads data"]
+    A -->|"writes"| R["<b>Swamp repo, in git</b><br/>extensions/ · models/<br/>workflows/"]
+    A -->|"swamp behavior run<br/>swamp workflow run"| S["<i>swamp</i><br/>validate · run · record"]
+    C["<i>cron or swamp serve</i><br/>no agent needed"] --> S
+    R --> S
+    V["vault"] -->|"secrets"| S
+    S <--> P["<i>Proxmox</i>"]
+    S --> D["<b>.swamp/data</b><br/>+ audit"]
+    D -.->|"query"| A
+```
+
+<v-click>
+
+**The agent builds and debugs. Swamp runs, checks and remembers**, with or without the agent present.
+
+</v-click>
+
+<!--
+Walk the arrows: the goal goes to the agent; the agent writes files into the repo and runs them
+through swamp; swamp checks the schemas, fetches secrets from the vault, calls Proxmox and saves the
+data; the agent reads that data to decide what to do next. The cron arrow is the one keeb meant by
+"not necessarily for running it".
+-->
+
+---
+hideInToc: true
+routeAlias: fp-session
+---
+
+# What did the agent actually do in keeb's session?
+
+```mermaid {scale: 0.5}
+sequenceDiagram
+    participant Y as You
+    participant A as Agent
+    participant S as swamp
+    participant P as Proxmox
+    Y->>A: Describe my Proxmox infrastructure. Use swamp. Build what you need.
+    A->>S: Which behavior types exist?
+    S-->>A: Generic ones only, nothing for Proxmox
+    A->>A: Write proxmox_api.ts
+    loop Each new method
+        A->>S: swamp behavior run proxmoxAuth <method>
+        S->>P: HTTPS with ticket and CSRF token
+        P-->>S: JSON
+        S-->>A: Checked against the schema and saved
+    end
+    Note over A,S: Hits a swamp limit: reads swamp's code, fixes it or works around it
+    A->>S: swamp behavior run proxmoxAuth fullInfrastructureScan
+    S-->>Y: 1 node, 3 storage pools, 9 VMs, all saved
+```
+
+<!--
+keeb's five-step pattern: state a goal; the agent checks what exists in swamp; it builds what is
+needed with the extension system; it hits limits, some fixed in swamp and some worked around; it
+extends per need, testing each method with a run. The extension grew from 3 methods to 8 by keeb's
+count. Later the same behavior gained updateVmConfig and getVmIpByMac to give a Minecraft server
+more memory: "No data loss."
+-->
+
+---
+hideInToc: true
+routeAlias: fp-walls
+class: compact-table
+---
+
+# What happened when the agent hit swamp's own limits?
+
+keeb's session ran into three bugs in swamp itself. Guess: how many got fixed during the session?
+
+<v-click>
+
+| The wall | What the agent did |
+| --- | --- |
+| `model.proxmox-auth` in a CEL expression read as subtraction | **Fixed in swamp:** hyphenated names now parse |
+| Step 2 of a workflow couldn't see step 1's data (`Identifier 'data' not found`) | **Fixed in swamp:** data refreshes between steps |
+| `vault.get(...)` said no vault was configured | **Worked around:** password in the settings, logged as a known issue |
+
+Two of three were fixed. While the bugs were open, the agent also changed the design: one `syncVms`
+method that logs in and lists VMs, instead of a two-step workflow.
+
+> *“Sometimes constraints push you toward better design.”*
+
+</v-click>
+
+<!--
+keeb: "That's the value of AI-native development—find a bug, fix it, move on." The agent read swamp's
+source to find each cause. Today the same path goes through `swamp issue`, which files into the
+Swamp Club Lab.
+-->
+
+---
+hideInToc: true
+routeAlias: fp-ladder
+---
+
+# From nothing to swamp, one rung at a time
+
+<div class="flex flex-col gap-2 mt-6">
+<div class="flex items-center gap-4 border-2 rounded px-4 py-2 w-160" style="margin-left:12.0rem; border-color: var(--slidev-theme-primary)"><span class="text-2xl font-bold w-6">5</span><span><b>Data, workflows, vaults, audit</b> <span class="opacity-75">· remember, repeat, protect, check</span></span></div>
+<div class="flex items-center gap-4 border-2 rounded px-4 py-2 w-160" style="margin-left:9.6rem; border-color: var(--slidev-theme-primary)"><span class="text-2xl font-bold w-6">4</span><span><b><code>deno compile</code> ships swamp as one binary</b> <span class="opacity-75">· with Deno inside</span></span></div>
+<div class="flex items-center gap-4 border-2 rounded px-4 py-2 w-160" style="margin-left:7.199999999999999rem; border-color: var(--slidev-theme-primary)"><span class="text-2xl font-bold w-6">3</span><span><b>Deno bundles and loads the file</b> <span class="opacity-75">· no build step, no install</span></span></div>
+<div class="flex items-center gap-4 border-2 rounded px-4 py-2 w-160" style="margin-left:4.8rem; border-color: var(--slidev-theme-primary)"><span class="text-2xl font-bold w-6">2</span><span><b>Shapes in Zod</b> <span class="opacity-75">· bad settings refused, bad output flagged</span></span></div>
+<div class="flex items-center gap-4 border-2 rounded px-4 py-2 w-160" style="margin-left:2.4rem; border-color: var(--slidev-theme-primary)"><span class="text-2xl font-bold w-6">1</span><span><b>The work in a TypeScript file</b> <span class="opacity-75">· written once, run again</span></span></div>
+<div class="flex items-center gap-4 border-2 rounded px-4 py-2 w-160" style="margin-left:0.0rem; border-color: var(--slidev-theme-primary)"><span class="text-2xl font-bold w-6">0</span><span><b>An agent and a shell</b> <span class="opacity-75">· every run starts from scratch</span></span></div>
+</div>
+
+Each rung exists because the rung below broke something. The top rung is swamp.
+
+---
+hideInToc: true
+routeAlias: fp-why-each-piece
+class: compact-table
+---
+
+# Why does each piece of swamp exist?
+
+| Without swamp | Piece | Where you build the piece |
+| --- | --- | --- |
+| The agent re-derives the login every time | Behavior type: code in a file | Writing a Behavior by Hand |
+| The next step guesses the format | Schemas: bad settings refused, bad output flagged | Writing a Behavior by Hand |
+| The answer disappears with the chat | Saved, versioned data | Your Data |
+| Steps run in whatever order the agent picks | Workflows | Workflows |
+| The password sits in the prompt | Vaults | Keeping Secrets |
+| “Done” is a claim | Skills, `swamp audit` | Setting Up |
+
+> *“Swamp without Claude is an empty framework. Claude without swamp has no persistent state or
+> execution model.”* · keeb
+
+<!--
+This table is the map for the rest of the course. Next, Who Does What turns the same split into
+the roles table.
+-->
+
+---
+layout: section
 ---
 
 <div class="phase-badge">Phase 1 · Install swamp</div>
@@ -2068,11 +2802,11 @@ Deno is a runtime for TypeScript and JavaScript, like Node.js. What it gives swa
 | **TypeScript runs directly** | Extensions are plain `.ts` files; swamp bundles them itself, with no build step |
 | **Dependencies are imports** | `import { z } from "npm:zod@4"` pins the version right in the code; nothing to install |
 | **Tools built in** | `deno test`, `fmt` and `lint` come with swamp's own copy of Deno |
-| **Permissions** | Code can't read files, use the network or run programs unless allowed, which matters when you run extensions other people wrote |
+| **Permissions** | Not a sandbox for extensions: they run inside swamp, with all of swamp's permissions (<Link to="fp-sandbox" title="why"/>) |
 
 <div class="text-sm opacity-70 mt-4">
 
-The swamp team hasn't published its reasons; this is our reading of what Deno gives swamp.
+The team's own reason was simpler: good results with Deno and TypeScript on SI's CLI (<Link to="why-typescript" title="Stack72"/>).
 
 </div>
 
@@ -12730,7 +13464,7 @@ hideInToc: true
 
 # References (2 of 4)
 
-- **Nick (Keeb) Stinemates**, *Building Information Automation with Claude and Swamp*<br>
+- **Nick (Keeb) Stinemates**, *Building Infrastructure Automation with Claude and Swamp*<br>
   https://keeb.dev/2026/02/03/ai-native-infrastructure/
 - **John Watson**, *6 Learnings from 12,000 Agentic Code Reviews*<br>
   https://blog.watson-labs.co.uk/6-learnings-from-12000-agentic-code-reviews/
