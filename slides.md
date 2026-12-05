@@ -181,6 +181,12 @@ around it. Each row has a payoff later in the course:
 - "It worked": the quick check's statement 3, and the break-the-workflow labs
 - Starting point: "Did the agent write the installer from scratch?" (three methods, not an installer)
 Concede the one-off case up front; the deck draws the same line for command/shell.
+
+Outside confirmation: the Thoughtworks Technology Radar (Vol. 35, published 4 Nov 2026) put swamp in
+Assess and made this point. An agent told to write and commit scripts can get close, but without
+swamp's typed interfaces, run history or reusable modules. The entry also notes that swamp replaces
+System Initiative (Assess, April 2025) and advises trying it on low-risk internal automation first,
+since it ships a release for every commit. Posted to the swamp Discord #discussion on 12 Nov 2026.
 -->
 
 ---
@@ -2434,6 +2440,10 @@ output and exit codes. Older blog posts, docs and agent transcripts say model; s
 An extension written with the behavior spelling can't load on swamp clients older than this
 release; `swamp extension push` warns with `behavior-spelling`.
 Both spellings work: "we need to cater to you non spelling people."
+The rename shipped the same day as the seed announcement (Adam, #announcements, 14 Oct 2026), which
+launched swamp-club.com/behavior, "Behavior-Centric AI Design": "Agent-centric AI is fragile and
+token hungry. Behavior-centric design composes reusable, typed behaviors into workflows that call
+frontier models when needed."
 -->
 
 ---
@@ -6672,7 +6682,7 @@ the agent wrote this dashboard with swamp: *“that dashboard was generated usin
 The swamp side is his extension [`@keeb/grafana`](https://swamp.club/extensions/@keeb/grafana):
 Grafana dashboard and alert management through the API.
 
-> it might only take 30 min to build a grafana model, but i can grab keebs' model in 30 seconds
+> it might ony take 30 min to build a grafana model, but i can grab keebs' model in 30 seconds
 > — bixu
 
 </v-click>
@@ -13267,6 +13277,11 @@ building." Swamp was announced at Config Management Camp in Ghent in February 20
 stream David reached tier 6 of 20 with 22,000 points after one afternoon. Pricing, from the same
 stream: individuals building for themselves claim a free personal license on the billing page;
 Nick's pitch for paying is "the worst part of your day, automated in 20 minutes" for $9 a month.
+The announced prices (keeb, #announcements, 6 Oct 2026): $10 a month, or $108 a year ($9 a month),
+after a 30-day trial that started at each user's next sign-in or signed-in swamp command. The free Personal License for
+non-work use came a day later ("the personal license costs $0" — Adam, 7 Oct 2026).
+The "first rule" line is from the stream; in writing, keeb (#meta, 3 Aug 2026) and Adam (seed
+announcement, 14 Oct 2026) both have "tell all your friends about Swamp Club".
 -->
 
 ---
@@ -13519,3 +13534,5 @@ hideInToc: true
   <a href="https://medium.com/@UdaykiranEstari/the-elephant-goldfish-model-why-the-ai-that-knows-least-reviews-best-e88cad4626a1?sk=8cd74369c220442b6a48ca287b071ab3">medium.com/@UdaykiranEstari/the-elephant-goldfish-model-…</a>
 - **Yonatan Zunger**, *Are We Building the Right AI?* (the ideas behind Clarity Agent)<br>
   https://medium.com/@yonatanzunger/are-we-building-the-right-ai-203cfc7effdc
+- **Thoughtworks Technology Radar**, Vol. 35 (November 2026), *Swamp* (Assess)<br>
+  https://www.thoughtworks.com/radar/tools/swamp
