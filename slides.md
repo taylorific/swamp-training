@@ -8216,6 +8216,79 @@ matters" (Agent Trust Is a System Design Problem); see the How Swamp Is Built se
 
 ---
 hideInToc: true
+routeAlias: herding-agents
+class: compact-table
+---
+
+# Four agents at once: who checks whom?
+
+Jason Powell set out to build Hyper-V behaviors for swamp. The work sprawled into network docs,
+fleet docs, a repo inventory and doc cleanup, so he ran several agents in parallel.
+
+| Job | Who | Rule |
+| --- | --- | --- |
+| **Do** | Worker agents, started by a lead agent | One output, one owner each |
+| **Check** | A separate, read-only reviewer | Judges an exact Git commit, not a moving branch |
+| **Decide** | Him | “A PASS still didn't give anyone permission to release it.” |
+
+<v-click>
+
+It paid off: a worker found the plan had the wrong idea of what Hyper-V reports for a VM
+heartbeat. The reviewer failed the first candidate at 18:04; the fix passed at 18:08.
+
+</v-click>
+
+<div class="text-xs opacity-70 mt-1">
+
+Source: Jason Powell, [Herding Agents](https://blog.slogd.net/posts/herding-agents/) and
+[How to Shepherd the Herd](https://blog.slogd.net/posts/how-to-shepherd-the-herd/)
+
+</div>
+
+<!--
+Misconception: more agents means more speed, full stop. Parallelism is half of it; the other half
+is independence: the agent that checks the work isn't the one that did it. Same shape as the
+adversarial review stage and the human-approval gate in Part 5.
+He used Codex as the lead and Claude Code to write briefs and review; briefs, results and
+verdicts went into a Git repo used as a mailbox: "If an agent said it was done, there was a file
+I could actually open."
+The posts don't say what the Hyper-V behaviors do or whether they shipped; the lesson he kept
+was the workflow.
+-->
+
+---
+hideInToc: true
+routeAlias: herdr
+class: compact-table
+---
+
+# Herdr is the window. Git is the record.
+
+[Herdr](https://herdr.dev/core/) shows each agent's terminal as a pane (even on a phone) and
+passes short pings between them. It doesn't decide anything.
+
+> A terminal ping points to a record; it is not the record.
+
+| Lesson from the run | In a swamp factory |
+| --- | --- |
+| “A message, timeout, or idle status is not a verdict.” | A gate checks recorded evidence, not the agent's report |
+| “A pass is not approval.” | `human-approval` gate after review |
+| A worker read a folder it was *told* to avoid | Fence agents with the environment, not instructions |
+| Five projects in one afternoon; he lost track himself | One brief at a time; everything else on a list |
+
+<!--
+"If I need something to be off limits, I need to give the worker an environment where it can't
+get to it." Same lesson as "skills don't build trust, software does": an instruction is a
+request; a sandbox, separate account or VM is a boundary.
+"Later that afternoon I was the one who lost track of what we were doing." His fix: talk to the
+lead directly, one brief at a time, let the lead run that brief's pieces in parallel, keep a
+separate reviewer. See also "How big a job do you hand the factory?".
+Herdr Core's CLI is `hc` (`hc run`, `hc send`, `hc wait`); the companion guide walks four panes:
+lead, worker, read-only reviewer, and a plain Git "exchange" with no model in it.
+-->
+
+---
+hideInToc: true
 routeAlias: lights-on
 class: compact-table
 ---
