@@ -14009,6 +14009,86 @@ swamp binary instead. After swamp update, start a new session so the agent loads
 <repo-path> is the repo's absolute path with / replaced by -.
 -->
 
+
+---
+hideInToc: true
+routeAlias: after-compaction
+class: compact-table
+---
+
+# The conversation was compacted. What does the agent still know about swamp?
+
+Stack72 (22 Nov): *"an agent harness will unload skills when they are old and not used."*
+Guess first: after compaction in Claude Code, is the swamp skill still loaded?
+
+<v-click>
+
+**Part of it.** Claude Code *"re-attaches the most recent invocation of each skill after the summary,
+keeping the first 5,000 tokens of each"*, 25,000 tokens for all skills, newest first.
+
+<div class="grid grid-cols-2 gap-4 text-sm">
+<div>
+
+| Survives compaction | Doesn't |
+| --- | --- |
+| swamp's `SKILL.md` router (about 3,000 tokens) | The guides the agent opened with Read or grep |
+| | Skills invoked long ago, once the budget is full |
+
+</div>
+<div>
+
+Reload swamp after every compaction (Randy Bias's suggestion), in `.claude/settings.json`:
+
+```json
+{ "hooks": { "SessionStart": [{
+  "matcher": "compact",
+  "hooks": [{ "type": "command",
+    "command": "echo 'Invoke the swamp skill again.'" }]
+}]}}
+```
+
+</div>
+</div>
+
+keeb: be explicit, *"build me a swamp extension to do x, use swamp to do y"*.
+
+</v-click>
+
+<!--
+Misconception: a skill loaded at the start of a session stays in the agent's context for the
+whole session. After compaction, only the start of each recently invoked skill comes back; what
+the agent read from the skill's reference guides is reduced to whatever the summary kept.
+
+Source: swamp Discord #discussion, 2026-11-22. kimberlyg: "Even though the nonsense that my agent
+(now called Chud, per community recommendation) YOLO'd most of Swamp, it is still easier, less
+token-expensive, more predictable, and produces better results than anything I've tried. Even bad
+swamp is better than no swamp at all." (Chud: "My name for Claude, when it acts badly.") Stack72:
+"FWIW an agent harness will unload skills when they are old and not used... There's not a lot we
+can do about that behaviour from a harness". kimberlyg: "There's nothing to unload, if the agent
+neglects to load it in the first place... Can confirm that Chud never looked at the first 1000
+words." Randy Bias: "If your harness supports it a post-compaction hook that reloads the skill can
+help with this." keeb: "when you know what to do, say it instead of making the llm invent some
+shit". kimberlyg: "I'm making it migrate everything to idiomatic swamp. I don't think I'll have this
+problem again."
+
+Two failures, two fixes. The previous slide is the agent that never read the guide: check the
+transcript. This slide is the agent that read it, then lost it to compaction: reload it.
+
+Claude Code docs (code.claude.com/docs/en/skills, "Skill content lifecycle", read 2026-12-14):
+"Auto-compaction carries invoked skills forward within a token budget"; "Re-attached skills share a
+combined budget of 25,000 tokens"; "older skills can be dropped entirely after compaction if you
+have invoked many in one session". Troubleshooting: "The conversation was compacted: invoke the
+skill again to restore its full content", and "put the most important instructions near the top of
+SKILL.md". Hooks (code.claude.com/docs/en/hooks): SessionStart matchers include compact, and for
+SessionStart "Claude Code adds plain-text stdout as context that Claude can see and act on". The
+PostCompact event has "no decision control", and its page doesn't say it can add context, so use
+SessionStart with matcher compact. The hook on the slide wasn't run through a real compaction.
+
+swamp's SKILL.md on 20261214.174607.0: 1,497 words, 12,566 bytes, about 3,000 tokens at four
+characters per token, so the router fits the 5,000-token re-attach. The reference guides total
+about 166,000 words; the agent reads them as files, so they aren't skill content and aren't
+re-attached.
+-->
 ---
 hideInToc: true
 class: compact-table
