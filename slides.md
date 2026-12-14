@@ -11190,8 +11190,8 @@ class: compact-table
 
 # Should stagecraft build your factory from one prompt?
 
-Sergey (24 Nov) built an observability factory with stagecraft, hit a rabbit hole, and asked:
-should stagecraft one-shot a pipeline from one prompt? Guess first.
+Sergey (24 Nov) fell back to building his observability factory by hand; someone else's security
+pipeline went down a rabbit hole. Should stagecraft one-shot a pipeline from one prompt? Guess first.
 
 <v-click>
 
@@ -11201,6 +11201,7 @@ work items. It is not giving you what happens in a given stage."*
 | Who | Said |
 | --- | --- |
 | Stack72 | *"Stagecraft is just a framework"*; a very detailed prompt might one-shot a simple factory, *"the exception rather than the rule"* |
+| bixu | *"I have mostly seen it 1-shot after the interview setup stage"* |
 | keeb, bmonty | Start anyway: *"my creative process demands iteration"* (keeb) |
 | sfalcon | You *"can absolutely build a factory directly in swamp without stagecraft"* |
 | Stack72, 13 Dec | <Link to="lifecycles" title="Lifecycles"/> are *"the stepping stone for a new set of factory Lego blocks"* |
