@@ -11807,6 +11807,75 @@ child inherited its placement from.
 
 ---
 hideInToc: true
+routeAlias: bug-test
+class: compact-table
+---
+
+# A workflow works locally but not on a worker. Bug or design?
+
+Before the fix on the last slide, a nested child ran back on the orchestrator. Sven filed it as
+#4766 and couldn't tell which it was. Guess first: how would you decide?
+
+<v-click>
+
+Sergey's test (21 Nov): *"Breaks a rule = bug. Keeps a higher rule over a lower one = design
+choice. No rule covers it = question."* It needs written rules. Check each one against
+swamp's own design docs first:
+
+<div class="text-sm">
+
+| Rule | In swamp's design docs? | So a report that breaks it is |
+| --- | --- | --- |
+| A secret lives only in a vault | Yes: secrets are *"never frozen into YAML"* | A bug |
+| Data is never changed, only versioned | Yes: data is *"versioned, immutable"* | A bug |
+| A child runs where its caller runs | Yes, since #4766. Before it, no rule covered it | Before: a question. Now: a bug |
+| Closest placement field wins, *"no merging across levels"* | **No:** *"an omitted field inherits from the parent"* | Not a bug: Sergey's inferred rule was wrong |
+
+</div>
+
+When no rule covers it, file a **question**, not a bug: ask which rule the team wants.
+
+</v-click>
+
+<!--
+Misconception: a fixed issue answers the question. Sven's point was that a fix tells you what
+swamp does now, not which rule it follows next time. A question that names the rule gets an
+answer you can reuse.
+
+Source: swamp Discord #discussion, 2026-11-20 21:25 to 2026-11-21 06:15. After Stack72 fixed #4766,
+SvenDowideit: "the root ouch, was that a workflow that worked on swamp cli didn't work on a
+worker... if i find something similar, i don't have a way to know what the long term
+intent/philosophy is". He compared it to Go's promise that new releases build old code the same
+way: "you could have declared that 'workflow compatibility is king'... but you could also have
+declared that 'workflow scalability is king'". Stack72: "we made an explicit design that placement
+was declarative". Stack72 and keeb kept asking for the concrete problem ("what should work?"); Sven
+kept answering at the level of design intent. Eight hours later, Stack72: "I asked for examples of
+what we should do rather than tell me we're doing bad. I can't fix the issues if no expectations
+given." Both had a point: swamp documents what it does more than why, and a request with no
+expectation in it can't be acted on.
+
+Sergey, 05:26, "inferred from docs and some suggestions by claude": eight rules (P1 same result
+on every topology; P2 closest explicit field wins, no merging across levels; P3 data written once;
+P4 secrets only in vaults; P5 definitions in git, runtime data in the datastore; P6 anything swamp
+produces can be queried through swamp; P7 if validate passes the run doesn't fail for a reason
+validate could find; P8 swamp hosts no agent and calls no LLM), a conflict order ("secrets > data
+integrity > frozen API > P1 > throughput") and the bug test. Sven: "yes, but not derived ones from
+code, shared human understanding and decision based ones". The P2 row shows why that matters.
+
+Checked 2026-12-14 against swamp 20261214.174607.0 design docs: design/README.md (vaults: "Secrets
+resolved at run time, never frozen into YAML"; data: "Versioned, immutable, queryable artifacts");
+enablers/remote-execution.md ("job-level overrides workflow, step-level overrides job, and an
+omitted field inherits from the parent"; "Inheritance crosses into nested workflows"). The README
+also says why rationale is thin: "There are no decisions/, proposals/ or archive/ folders; git
+history and the internal dossier hold those. Rationale that matters goes in a short Why section
+inside the doc it explains."
+
+For a lab issue: quote the doc line the behavior breaks (a bug), or say no doc covers it and ask
+which rule the team intends (a question).
+-->
+
+---
+hideInToc: true
 routeAlias: fanout-kvm
 ---
 
