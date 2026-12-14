@@ -8912,6 +8912,87 @@ pip running other users' interpreters as root (high) and command injection in a 
 
 ---
 hideInToc: true
+routeAlias: branch-ci
+---
+
+# Does every branch still need its own CI run?
+
+The usual loop: push the branch, wait in the CI queue, read the failure, fix it, push again. Every
+round trip is a wait plus a context switch, and agents push changes far faster than people.
+Does CI still have to test every branch? Guess first.
+
+<v-click>
+
+**Paul Stack isn't sure any more.** In swamp, the agent runs the same checks on its own copy of the
+code **before the pull request exists**, and fixes failures while it still knows why it wrote the
+code. CI still runs on every pull request, but only as a **shadow**, to see whether CI catches
+anything the agent's loop missed.
+
+</v-click>
+
+<v-click>
+
+> 35 pull requests went through both. The agent's loop predicted that CI would pass every time, and
+> CI agreed every time. Escapes so far: **0**.
+
+</v-click>
+
+<!--
+Misconception: CI is where you find out whether your change works. For a person, yes; for an agent
+that can run every check itself and fix what fails, CI becomes the place that checks the agent's
+claim instead.
+
+Numbers from "AI Broke the Assumptions Behind CI" (26 August 2026): before the loop, "roughly 25%
+of our PRs" failed in CI on an agent review and needed another round trip. CircleCI's 2026 State of
+Software Delivery (28 million workflows): throughput up 59%, the main branch green only 70.8% of the
+time (a five-year low), recovery time up 13%. Paul's point: more runners shorten the queue, but the
+agent still learns about a failure only after the change has left its hands.
+
+Paul doesn't say "turn branch CI off". He says he'd consider removing the duplicated CI run only
+once the escape rate gives confidence. The payoff is the "When can you stop" slide.
+-->
+
+---
+hideInToc: true
+routeAlias: two-ci-jobs
+class: compact-table
+---
+
+# What two jobs has CI been doing at once?
+
+When CI goes red, which question did CI just answer: "is my change broken?" or "do our changes
+still work together?"
+
+<v-click>
+
+| Job | The question | Who can answer the question |
+| --- | --- | --- |
+| **Checking** | Does this one change work? | Whoever holds the change: the agent, on its own copy |
+| **Coordinating** | Do all of today's changes work together, and in what order should they land? | Only something that sees every change: CI or a merge queue |
+
+</v-click>
+
+<v-click>
+
+Think of a restaurant kitchen. Each cook tastes their own sauce before the sauce leaves the station:
+that's **checking**. At the pass, one person decides which plates go out together and in what order,
+and sends a plate back when the table's order changes: that's **coordinating**. CI did both in one
+queue. An agent can take over the tasting; the pass still needs one person who sees every plate.
+
+</v-click>
+
+<!--
+Misconception: "CI" is one thing. The jargon for the two jobs is "verification" and "merge
+coordination". Paul Stack's first post opens with exactly this: CI conflated executing
+verification and coordinating merges.
+
+Why the split matters: checking needs the change and its context, which the agent already has.
+Coordinating needs to see everyone's changes at once, which no single agent does. So checking can
+move into the agent's loop; coordinating can't.
+-->
+
+---
+hideInToc: true
 routeAlias: verify-before-pr
 ---
 
@@ -8941,6 +9022,110 @@ Why the honest caveat matters: config integrity is checkable (the checksums), re
 isn't. So the implementing and reviewing agents are separate processes with no shared history,
 and changes to CLAUDE.md or review prompts need a human reviewer. A PR takes about 45 minutes
 from open to shipped, half of it acceptance tests.
+-->
+
+---
+hideInToc: true
+routeAlias: google-presubmit
+---
+
+# Didn't Google split checking from coordinating years ago?
+
+Paul Hammant's reply to Paul Stack: yes, more than fifteen years ago. In early 2015 Google's main
+codebase took **40,000 changes a day**, 16,000 from people and 24,000 from automated systems:
+
+1. **Before a change lands**, Google's build system knows which tests depend on which files, so it
+   runs only the tests this change could break: about **11 minutes** on average.
+2. **A red result goes to the author alone**, not to the whole team. *"Nobody argued about whether
+   a change was safe; the infrastructure answered it privately for the would-be build breaker."*
+3. **After the change lands**, more tests run, people take turns watching for breakage, and a bad
+   change is rolled back fast.
+
+<v-click>
+
+**So what's new?** At Google, the machine said "broken", and a person read the error and fixed it.
+Now the agent reads the failure, changes the code and tries again, with no person in between.
+
+> "Agents changed who owns the iteration from failure to fix." (Paul Stack)
+
+</v-click>
+
+<!--
+Misconception: checking before merge is an AI-era idea. Google, Facebook and OpenStack ran it for
+years; what changed is who repairs the failure.
+
+Source: Paul Stack, "The Feedback Loop Is Moving Out of CI", 3 September 2026
+(https://stack72.dev/the-feedback-loop-is-moving-out-of-ci/), written after Paul Hammant's reply.
+The Google numbers are from Potvin and Levenberg, "Why Google Stores Billions of Lines of Code in a
+Single Repository", CACM 2016. The quote is Hammant's, as Stack gives it. I couldn't find Hammant's
+reply on paulhammant.com; Stack links only to the home page.
+
+The jargon, for the curious: step 1 is "presubmit" with test selection (Google's TAP, built on
+the Blaze/Bazel dependency graph); step 3 is "postsubmit", "build cops" and rollback; the review
+tool was Critique, the repository Piper. trunkbaseddevelopment.com calls this style a "coupled patch
+review system": changes wait in a system outside the repository that checks them before they reach
+the main branch. Open-source versions followed: Gerrit (2008), Phabricator (2010), Zuul (2012),
+and merge queues were standard by the early 2020s. Stack: the pull-request-plus-CI habit won "not
+because alternatives were unavailable", but because it was the simplest workflow most teams already
+had.
+
+Stack's core sentence: "The change is that the system producing the code can now own the
+verification-and-repair control loop." Earlier automatic repair was narrow: formatters, lint
+auto-fix, Facebook's SapFix and Getafix.
+
+Hammant's own angle (paulhammant.com, 20 October 2026, "Coding Agents Guess Which Tests to Run. They
+Should Look It Up."): agents pick tests by guessing from the diff (file names, grep, module scope).
+Google's step 1 looks the answer up instead, and a test impact map gives any team the same lookup.
+-->
+
+---
+hideInToc: true
+routeAlias: stop-branch-ci
+class: compact-table
+---
+
+# When can you stop running CI on every branch?
+
+Paul Stack hasn't, yet. What would have to be true first, and what stays in CI even then?
+
+<v-click>
+
+| CI keeps doing | Why the agent can't |
+| --- | --- |
+| Check the agent's receipt: right commit, every required check green, prompts unchanged | The receipt is the agent's claim; CI rehashes the files itself |
+| Notice that `main` moved after the agent's check ran | The agent checked against an older `main` |
+| Rerun tests that need secrets or special machines | The agent shouldn't hold those keys |
+| Build the release | On machines the developer doesn't control |
+| Decide the order concurrent changes land in | Only CI sees every change |
+
+</v-click>
+
+<v-click>
+
+**Paul's rule:** keep the full CI run as a shadow until escapes are measured and each one is
+explained. Paul Hammant keeps a safety net too: the full test suite runs after the change lands.
+
+</v-click>
+
+<!--
+Misconception: "move checks out of CI" means "delete CI". Paul Stack: "CI does not disappear. Its
+centre of gravity shifts." And: "CI no longer needs to be the primary place where a change
+discovers whether it works."
+
+The receipt is the attestation from the previous slides. CI can check config integrity (rehash
+the prompts and workflow files at that commit) but not result integrity: "Result integrity — did
+the tests actually produce the claimed results — is not provable from the attestation alone." So
+high-assurance checks still run on independent infrastructure: "The model does not require
+everything to run in the authoring environment."
+
+Hammant (20 October 2026): an agent in a hurry, like a person in a hurry, may run too few tests;
+"the full suite runs in CI after the commit lands", and the agent reports which subset it ran.
+Hammant in 2017 made the cost argument for checking before merge ("Pre-commit Continuous
+Integration infrastructure is cheaper than post-commit"): a short-lived branch nobody else builds on
+can take its time, while a broken shared main branch freezes everyone.
+
+Sources: Paul Stack, "AI Broke the Assumptions Behind CI" (26 August 2026) and "The Feedback Loop Is
+Moving Out of CI" (3 September 2026).
 -->
 
 ---
@@ -13857,8 +14042,10 @@ hideInToc: true
   <a href="https://sailresearch.github.io/sail-website/data/pdfs/2026_The_Software_Engineering_Factory_Engineering_Accountability_and_Control_in_the_Age_of_Abundant_Code.pdf">sailresearch.github.io/…/2026_The_Software_Engineering_Factory….pdf</a>
 - **Paul Stack**, *Agent Trust Is a System Design Problem* · *Skills Are Context, and Context Needs Tests*<br>
   https://stack72.dev/agent-trust-is-a-system-design-problem/ · https://stack72.dev/skills-are-context-and-context-needs-tests/
-- **Paul Stack**, *AI Broke the Assumptions Behind CI* · *The Code Was Never the Job*<br>
-  https://stack72.dev/ai-broke-the-assumptions-behind-ci/ · https://stack72.dev/the-code-was-never-the-job/
+- **Paul Stack**, *AI Broke the Assumptions Behind CI* · *The Feedback Loop Is Moving Out of CI* · *The Code Was Never the Job*<br>
+  https://stack72.dev/ai-broke-the-assumptions-behind-ci/ · https://stack72.dev/the-feedback-loop-is-moving-out-of-ci/ · https://stack72.dev/the-code-was-never-the-job/
+- **Paul Hammant**, *Coding Agents Guess Which Tests to Run. They Should Look It Up.*<br>
+  https://paulhammant.com/2026/10/20/agents-guess-which-tests-to-run/
 - **swamp source**, `AGENTS.md`, `design/`, `agent-constraints/`, `verification/review-prompts/`<br>
   https://github.com/swamp-club/swamp
 
