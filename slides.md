@@ -6371,6 +6371,13 @@ so far. What do you have to host? Guess first.
 
 With `--auth-mode none`, anyone who can reach the port can use the app: see <Link to="serve-safety" title="Is swamp serve safe?"/>
 
+<div class="text-sm">
+
+Watch Adam demo three apps (a Kanban board, baseball stats, a workflow console):
+[Swamp Applications!](https://www.youtube.com/watch?v=qQf2ktKXNXQ)
+
+</div>
+
 </v-click>
 
 <!--
@@ -6502,7 +6509,9 @@ needs a separate backend. Adam's board edits cards with no backend of its own: e
 a method on the team-board behavior through useMethodRun, and the board refetches on
 useDataChanges instead of polling. That is the "multiplayer mode" Adam shows at 1:45.
 
-Source: Adam, "Swamp Applications!" (Swamp Club, YouTube qQf2ktKXNXQ).
+Source: Adam, "Swamp Applications!" (Swamp Club YouTube, posted to #announcements 2026-11-24:
+https://www.youtube.com/watch?v=qQf2ktKXNXQ). This is the video Adam promised on 2026-11-20
+("I'll post a video") when apps shipped.
 The app.yaml grants in the table are read from his Manage apps page at 4:40. 2:01: "you can ask
 your agent to build an application for you and it will build you a react application using
 shadcn for components that have already been themed. So they have light mode, dark mode, and
