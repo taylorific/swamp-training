@@ -6334,6 +6334,68 @@ Screenshot: Adam's video at 4:40, swamp serve on localhost:9091.
 
 ---
 hideInToc: true
+routeAlias: serve-per-datacenter
+class: compact-table
+---
+
+# A serve in every datacenter: a better GitHub runner?
+
+jpisgeek (18 November 2026): a server per datacenter with swamp, a vault, a datastore and the
+tools, running the team's workflows and cron jobs, and building VMs on-premises when a pull request
+asks. *"Like my own super powered GitHub runner but better?"* Better how?
+
+<v-click>
+
+| | A self-hosted GitHub runner | `swamp serve` in the datacenter |
+| --- | --- | --- |
+| **Starts work** | A GitHub workflow | Its own schedules, signed webhooks from GitHub, Linear or Stripe, and `--server` from the CLI |
+| **Secrets** | Copied into each job | The datacenter's own vault; webhook routes accept only vault references |
+| **Remembers** | Job logs, for a while | Every run's data, versioned, in the datacenter's datastore |
+| **Reaches hosts** | Whatever the runner box can reach | Workers on the hosts, picked by label |
+
+</v-click>
+
+<v-click>
+
+Stack72: *"Yeah, that's really solid."* Each datacenter keeps its own secrets, hosts and
+schedules. Five datacenters, five serves: who sees all of them?
+
+</v-click>
+
+<!--
+Misconception: swamp serve is a dashboard, or one central server for the whole company. jpisgeek's
+version is a serve per site, owning that site's secrets, data and workers, with GitHub as one of
+several things that can start work.
+
+Ask the room first: what's better than a self-hosted runner? Then reveal.
+
+Source: swamp Discord #discussion, 18 November 2026. jpisgeek: "Okay my idea: swamp server running
+in each of my Datacenters. Just a server with swamp, vault, data store, tools. It runs all my
+immediate teams swamp workflows and such, cron jobs, script synchs etc. all controlled and tel able
+to be extracted. Then to take it further if my teams need VMs or services deployed into out
+on-premises then I can have GitHub just use a web hook from a PR or whatever action to 'invoke
+commands or operations' on that swamp server." Stack72 also said jobs can now fan out "so that they
+can run on all hosts that match a placement"; as of 2026-12-14 the manual and the swamp skill still
+document one worker per placed step, plus forEach, so the slide doesn't claim fan-out. His other
+point, custom web apps inside serve, is the Image Board slides: apps under /apps are the team's
+page, where a runner has the Actions tab.
+
+Why, in jpisgeek's words: "we are in my areas of day to day basically running a hosting platform
+that's vendor agnostic. So I either have a thousand tools and bespoke languages for each slice or I
+can have (me/swamp/AI) basically build an agnostic infrastructure machine", in a way "that's
+governed, traced, easily accessible to others". maphew named it: "SwampOS - SOS".
+
+Table rows, from the manual (swamp-club.com/manual/how-to/set-up-webhooks): webhook routes take
+POST with an HMAC-SHA256 signature (X-Hub-Signature-256 for GitHub); schemes include github,
+linear, stripe, jira and generic; route files under webhook-routes/ take the secret as a vault
+reference only. Placement by labels: a step goes to one worker whose labels match.
+
+"Schedules keep firing if the link to GitHub drops": the scheduler runs inside serve itself. A
+webhook from GitHub still needs GitHub to reach the serve.
+-->
+
+---
+hideInToc: true
 routeAlias: serve-federation
 ---
 
@@ -10807,8 +10869,10 @@ another machine to configure it?". Stack72 also pointed at @adam/cfgmgmt and sai
 to a core extension. Done: it shipped as @swamp/cfgmgmt 2026.10.27.1.
 
 Gap as of 2026-10-24: a workflow can't yet run the same job on every worker matching a label;
-forEach spreads instances across workers instead. Stack72 is closing it. On 2026-11-01 he shared
-a proposed design, fanOut lanes + rollout (see the thousands-of-nodes slide). Recheck before teaching.
+forEach spreads instances across workers instead. On 2026-11-01 Stack72 shared a proposed design,
+fanOut lanes + rollout (see the thousands-of-nodes slide). On 2026-11-18 he said jobs can now "fan
+out so that they can run on all hosts that match a placement", but as of 2026-12-14 the manual and
+the swamp skill still document one worker per placed step. Recheck before teaching.
 -->
 
 ---
