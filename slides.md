@@ -6351,7 +6351,7 @@ asks. *"Like my own super powered GitHub runner but better?"* Better how?
 | **Starts work** | A GitHub workflow | Its own schedules, signed webhooks from GitHub, Linear or Stripe, and `--server` from the CLI |
 | **Secrets** | Copied into each job | The datacenter's own vault; webhook routes accept only vault references |
 | **Remembers** | Job logs, for a while | Every run's data, versioned, in the datacenter's datastore |
-| **Reaches hosts** | Whatever the runner box can reach | Workers on the hosts, picked by label |
+| **Reaches hosts** | Whatever the runner box can reach | Workers on the hosts, picked by label; `fanOut` runs a job on every one |
 
 </v-click>
 
@@ -6375,8 +6375,9 @@ immediate teams swamp workflows and such, cron jobs, script synchs etc. all cont
 to be extracted. Then to take it further if my teams need VMs or services deployed into out
 on-premises then I can have GitHub just use a web hook from a PR or whatever action to 'invoke
 commands or operations' on that swamp server." Stack72 also said jobs can now fan out "so that they
-can run on all hosts that match a placement"; as of 2026-12-14 the manual and the swamp skill still
-document one worker per placed step, plus forEach, so the slide doesn't claim fan-out. His other
+can run on all hosts that match a placement": a job-level `fanOut`, in batches with a failure budget
+and a person approving the canary (swamp 20261214 source, design/primitives/workflows.md, and the
+swamp skill's workflow reference; worked example on the fanout-kvm slide). His other
 point, custom web apps inside serve, is the Image Board slides: apps under /apps are the team's
 page, where a runner has the Actions tab.
 
@@ -10868,11 +10869,11 @@ Quote from the swamp Discord, 2026-10-24, answering "what are people doing when 
 another machine to configure it?". Stack72 also pointed at @adam/cfgmgmt and said it's being promoted
 to a core extension. Done: it shipped as @swamp/cfgmgmt 2026.10.27.1.
 
-Gap as of 2026-10-24: a workflow can't yet run the same job on every worker matching a label;
-forEach spreads instances across workers instead. On 2026-11-01 Stack72 shared a proposed design,
-fanOut lanes + rollout (see the thousands-of-nodes slide). On 2026-11-18 he said jobs can now "fan
-out so that they can run on all hosts that match a placement", but as of 2026-12-14 the manual and
-the swamp skill still document one worker per placed step. Recheck before teaching.
+Gap as of 2026-10-24, since closed: a workflow couldn't run the same job on every worker matching
+a label; forEach spreads instances across workers instead. On 2026-11-18 Stack72 said jobs can now
+"fan out so that they can run on all hosts that match a placement": a job-level `fanOut` with
+`rollout` batches, `maxFailures` and plan/canary approvals, through swamp serve only (see the
+thousands-of-nodes slide; checked in swamp 20261214's source on 2026-12-14).
 -->
 
 ---
@@ -11014,6 +11015,135 @@ that's probably not what you want." The YAML is the swamp skill's example
 to grandchildren too. placement: own is refused beside target, labels or platform. A child
 moved to a worker gets its vault secrets on that worker. swamp workflow run names the step a
 child inherited its placement from.
+-->
+
+---
+hideInToc: true
+routeAlias: fanout-kvm
+---
+
+# Every KVM host: what stops a bad patch at host one?
+
+A worker on each KVM host, all labelled `role=kvm-host`. Guess first: how does one job run on *every*
+host, and stop if the first one goes wrong?
+
+```yaml {2-3|4-8|9-30|all}{maxHeight:'300px'}
+jobs:
+  - name: patch
+    labels: { role: kvm-host }             # every worker with this label
+    fanOut:
+      rollout:
+        batches: [1, "100%"]               # one canary host, then the rest
+        maxFailures: 0                     # the first failed lane stops it
+        approve: [canary]                  # a person looks before it goes wide
+    steps:
+      - name: upgrade
+        task:
+          type: behavior
+          behaviorType: command/shell
+          behaviorName: libvirt-upgrade      # becomes libvirt-upgrade-<worker>
+          methodName: execute
+          inputs: { run: "apt-get install -y --only-upgrade libvirt-daemon-system" }
+      - name: pool
+        dependsOn: [{ step: upgrade, condition: { type: succeeded } }]
+        task:
+          type: behavior
+          behaviorType: command/shell
+          behaviorName: libvirt-pool
+          methodName: execute
+          inputs: { run: "virsh pool-info iso" }
+      - name: pool-running
+        dependsOn: [{ step: pool, condition: { type: succeeded } }]
+        task:
+          type: assert
+          expr: 'steps.pool.outputs.stdout.contains("running")'
+          message: "the iso pool isn't running on this host"
+```
+
+<v-click>
+
+`fanOut` on the job gives each matching worker a **lane**: `upgrade[kvm-01]`, `upgrade[kvm-02]`, and so
+on. One canary host, a person, then the rest. It runs only through `swamp serve` (`--server`).
+
+</v-click>
+
+<!--
+Misconception: forEach over a list of workers already fans out. It doesn't: forEach instances
+spread across whichever matching workers are free. fanOut plans the hosts once, gives each its own
+lane, waits for hosts that are offline (offline: wait is the default), and a resume keeps the hosts
+that passed.
+
+This YAML passed swamp workflow validate in swamp 20261214.174607.0 on 2026-12-14 (only the id and
+name lines are left off the slide). Rules validate enforces, from the swamp skill's workflow
+reference and design/primitives/workflows.md:
+- Steps use behaviorType + behaviorName. A named definition is refused: every lane would share it.
+  The name gets a -<worker> suffix (libvirt-upgrade-kvm-01), so locks and data are per host.
+- The job places; steps can't set labels, target or platform. No forEach, manual_approval,
+  wait_for_signal or nested workflow steps inside the fan-out job: ask with rollout.approve.
+- The last batch must be "100%". approve: [canary] needs a batch after the canary.
+- An assert step needs a message. It runs on the orchestrator against what that lane's host wrote.
+Other knobs: minWorkers (default 1), maxFailures as a count or "10%", approve: [plan] to ask before
+any lane starts, approveTimeout, and a job queueTimeout for how long a lane waits for its worker.
+
+Before fanning out: unless serve sets dispatch-env-allow, every dispatch ships serve's whole
+environment (minus a denylist), and fan-out sends it to every matching host.
+-->
+
+---
+hideInToc: true
+routeAlias: fanout-run
+---
+
+# The canary host fails. Does kvm-02 still get patched?
+
+Two workers, `kvm-01` and `kvm-02`, run the workflow from the last slide. The first lane fails on
+`kvm-01`. Guess first.
+
+<v-click>
+
+```text
+patch │ fan-out - role=kvm-host - offline wait - 2 lanes
+patch │ batch 1/2 - kvm-01
+patch │ failed upgrade[kvm-01] in 256ms · 18:50:55 UTC
+patch │ rollout halted - 1 failed (kvm-01), past a budget of 0 - held: kvm-02
+```
+
+</v-click>
+
+<v-click>
+
+No: kvm-02 is **held**. When the canary passes, the run waits at `patch[approve-canary]` for a person:
+
+```text
+Fan-out: role=kvm-host; offline wait, minWorkers 1
+  Members:
+    kvm-01: dispatch, batch 1, succeeded
+    kvm-02: dispatch, batch 2, succeeded
+  Gates:
+    canary: approved by taylor at 2026-12-14 18:52:25 UTC
+  Latest resume at 2026-12-14 18:52:25 UTC: rerun kvm-02; kept kvm-01
+```
+
+</v-click>
+
+<!--
+Real output, trimmed, from 2026-12-14 with swamp 20261214.174607.0: a local swamp serve on a Mac and
+two workers on the same Mac (swamp worker token create kvm-01 --duration 1d, then swamp worker
+connect ws://127.0.0.1:<port> --token-file ... --label role=kvm-host --cache-dir ...). For the run,
+apt-get and virsh were swapped for echo.
+
+The failed lane was real, but not a bad patch: serve was on port 4190, which the fetch standard
+blocks (it's the ManageSieve port), so the worker couldn't upload the step's data. Gotcha: pick an
+ordinary port such as 4000. With maxFailures: 0, that one failure halted the rollout, kvm-02 never
+started, and the run failed. swamp workflow resume reruns it.
+
+On port 4300 the canary passed, its assert ran, and the run suspended with a summary: selector,
+batch 1 kvm-01, batch 2 kvm-02, budget, "Canary kvm-01: succeeded", "Next batch: kvm-02". Approve
+and carry on in one command:
+  swamp workflow approve kvm-hosts-patch 'patch[approve-canary]' --run <id> --resume --server <url>
+The lower block is from swamp workflow history get; --json gives the same as a fanOut object.
+"kept kvm-01": a resume never re-plans and never reruns a lane that passed. There is no bake time
+between batches; the canary gate is where a person waits.
 -->
 
 ---
@@ -11350,7 +11480,7 @@ clusters, I wouldn't know how to 'safely' start here. Step one is also immediate
 | --- | --- |
 | Where to start | "Start with your biggest pain point in the smallest possible end to end slice" (keeb). Additive, like <Link to="alert-triage" title="alert triage"/> |
 | "Isn't cfgmgmt just IaC again?" | "A little!" (Adam). Use the idempotency loop where it helps, skip it where it doesn't |
-| Pushing to the fleet | **Proposed:** each matching worker gets a lane (apply, verify, health check), batches 1 → 2 → rest, a failure budget |
+| Pushing to the fleet | **Shipped as `fanOut`:** each matching worker gets a lane, batches 1 → 25% → rest, a failure budget, a person approves the canary (<Link to="fanout-kvm" title="example"/>) |
 | Can swamp handle a big migration? | Zhann's team upgraded tens of PG14 clusters to PG18 with zero downtime |
 
 </v-click>
@@ -11383,14 +11513,18 @@ discovering what you have, or taking smaller chunks of the problem way easier. I
 the outcome and works backwards. Instead of from the primitives up to an outcome. A lot less 'this
 declaration == that thing' and a lot more 'do this'."
 
-Fleet push is PROPOSED, not shipped: Stack72 shared a mockup ("the UI is an example") of fanOut
+Fleet push has shipped since this thread: a job-level `fanOut` (swamp-club#4379, #4506), checked in
+swamp 20261214.174607.0's design/primitives/workflows.md on 2026-12-14. Shape: `fanOut: all`, or
+`offline` (wait | skip | fail), `minWorkers`, and `rollout` with `batches` (e.g. [1, "25%",
+"100%"]), `maxFailures` and `approve: [plan, canary]`. The job's `labels`/`platform` pick the
+workers; a lane per worker; runs only through swamp serve (--server). Worked example: the
+fanout-kvm and fanout-run slides. Before it shipped, Stack72 shared a mockup ("the UI is an example") of fanOut
 lanes + rollout: "Serve plans the job against its pool. Each matching worker gets a lane: apply,
 verify on the host, assert it landed, assert no restart is pending, health check, assert healthy.
 Lanes go out in batches, and a failed lane spends the failure budget." Options in the mockup: offline
 wait/skip/fail, batches 1 → 2 → rest or all at once, maxFailures. Stack72: "This is the feature that
-we will end up with... that you can use remote workers to achieve a push onto those nodes". Today:
-labels placement, or forEach across workers (see the "Agentless or agent?" slide). Recheck before
-teaching.
+we will end up with... that you can use remote workers to achieve a push onto those nodes". Unlike forEach, fanOut
+plans the hosts once, waits for offline ones, and a resume keeps the hosts that passed.
 
 Zhann on the PG upgrade: "We used Swamp to upgrade tens of PG14 clusters to PG18 with zero downtime
 (through logical replication), and can't stop feeling 'we should rethink everything we've been
@@ -12426,19 +12560,20 @@ class: compact-table
 # Did swamp ever take the MCP server back?
 
 In November 2026 `swamp serve` began answering MCP at `/mcp`
-([#5247](https://swamp-club.com/lab/5247)), but only as a narrow door from outside. Guess first: what can a chat app do through
-that door?
+([#5247](https://swamp-club.com/lab/5247)), as a door for apps that can't run the CLI. Guess first: what can a chat app do through
+that door, and as whom?
 
 <v-click>
 
 <div class="text-sm">
 
-| | SI's MCP server (2025) | `swamp serve` at `/mcp` (Nov 2026) |
+| | SI's MCP server (2025) | `swamp serve` at `/mcp` (Dec 2026) |
 | --- | --- | --- |
 | **Who calls the MCP server** | The coding agent, for everything | Chat and coding apps that can't run the CLI: Claude, ChatGPT, Gemini |
-| **What callers can do** | Create and update components, apply change sets | Read only: `health`, workflow search, workflow get |
+| **What callers can do** | Create and update components, apply change sets | Find and run workflows and behavior methods, approve gates, read data |
 | **Turned on** | The only way in | Off until the operator turns `/mcp` on; refused under `--auth-mode none` |
-| **Who the caller acts as** | — | The member, with the serve token they already have: same grants, rate limits and audit |
+| **Who the caller acts as** | — | The member, by serve token or an OAuth sign-in: same grants, rate limits and audit |
+| **Before a write** | — | Write tools are marked destructive, so the app asks the member first |
 | **How the agent learns swamp** | MCP tools and one `CLAUDE.md` | Unchanged: skills and the CLI |
 
 </div>
@@ -12460,9 +12595,21 @@ are thin wrappers over existing serve request types, each with readOnlyHint; err
 secrets or vault values. design/architecture.md, which said serve runs no MCP server, was updated
 with it.
 
-Left for later issues: OAuth sign-in for cloud apps, and tools that run or change anything (run,
-approve, cancel, signal). Compare dmfigol's SI errors from 23 Jan, two slides back: write tools
-over MCP were where SI broke, and swamp's first MCP tools write nothing.
+How it grew: the first /mcp (November) had three read-only tools: health, workflow search, workflow
+get. By swamp 20261214.174607.0 (checked 2026-12-14; design/surfaces/mcp.md, last verified
+2026-12-05) it has 23: workflow tools that read, run, follow and steer runs (workflow_run,
+_resume, _cancel, _signal, _approve, _reject), data tools (data_search, data_query, data_get) and
+behavior tools (behavior_search, _get, _run). The seven write tools carry destructiveHint and aren't
+idempotent, "so a client asks the member first". OAuth sign-in (serve --auth-mode oauth) lets a
+hosted app add the serve by its /mcp URL; the member signs in on swamp-club as themselves, and only
+apps the operator lists under mcp-oauth.clients may sign in. A delegated token keeps its
+integration's ceiling, which can limit the workflows, behaviors and data reads an app may touch.
+Every reply carries fixed server instructions pointing the app at workflow_search and
+workflow_get, and each workflow's own guidance field.
+
+Compare dmfigol's SI errors from 23 Jan, two slides back: write tools over MCP were where SI broke.
+swamp's write tools run the same serve requests the CLI does, under the member's grants and the
+app's ceiling, and the app asks before each one.
 -->
 
 ---
@@ -13190,8 +13337,9 @@ in swamp-club/swamp at 983e2929 (22 October 2026), the build of swamp 20261022.0
 Misconception: "swamp is the AI". The intelligence is the coding agent; swamp is what the agent
 leaves behind, and what runs it the same way every time. Ask the room to sort the claims before
 the reveal.
-The MCP line predates #5247: since November 2026 swamp serve answers a read-only MCP endpoint at
-/mcp for outside apps (see "Did swamp ever take the MCP server back?"). The point stands: swamp
+The MCP line predates #5247: since November 2026 swamp serve answers MCP at /mcp for outside
+apps, and by December those apps can run workflows and behaviors as the member (see "Did swamp
+ever take the MCP server back?"). The point stands: swamp
 still never calls an LLM API or hosts an agent, and the agent still drives swamp through the CLI
 and skills.
 -->
