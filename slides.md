@@ -12402,6 +12402,115 @@ over MCP were where SI broke, and swamp's first MCP tools write nothing.
 -->
 
 ---
+hideInToc: true
+routeAlias: wrap-mcp
+class: compact-table
+---
+
+# Data behind an MCP server: skill or behavior?
+
+rcrowley, on the Swamp Club Discord (16 November 2026): a skill that queries the MCP server and
+hands the results to swamp, or a behavior with an MCP client inside? Pick one.
+
+<v-click>
+
+> "yeah, I wrap 'em up, or I create a new swamp extension that replaces them (depending on how
+> integrated things like auth and perms are into the mcp, etc.)" (Adam)
+
+| | What the extension does | On the registry |
+| --- | --- | --- |
+| **Wrap** | Each MCP tool becomes a method | `@keeb/hotelist`: all three of hotelist.com's tools, plus a workflow |
+| **Wrap** | An MCP client that keeps the vendor's auth | `@adamchubbuck/glean`: permission-aware search, OAuth token refresh |
+| **Replace** | Call the vendor's API, no MCP at all | `@mgreten/granola-api` followed mgreten's own `granola-mcp` four days later |
+
+</v-click>
+
+<v-click>
+
+Either way, a behavior, not a skill: typed inputs, secrets in a vault, and every answer saved as
+data. A skill leaves the agent to make the call again, every time, with no record.
+
+</v-click>
+
+<!--
+Misconception: since swamp teaches the agent with skills, not MCP, an MCP server's data should come
+in through a skill too. The skills-not-MCP choice is about how the agent learns swamp; data from
+an MCP server is just another API to wrap in a behavior.
+
+Ask the room first: skill or behavior? Then reveal.
+
+Source: swamp Discord #discussion, 16 November 2026. rcrowley: "What's people's favorite pattern
+for integrating data that comes from an MCP (or two) with Swamp behaviors/workflows? I'm debating
+between defining skills that are just query MCP then hand results to Swamp and embedding 'an MCP
+client' in the Swamp behavior." Paul Stack: "you can actually create a swamp extension that wraps
+MCP". rcrowley was wary of depending on npm:@modelcontextprotocol/sdk ("I've already got a big pile
+of JavaScript making me nervous"). Adam: "let the dependencies flow, sir / remember the robots will
+maintain it", and "(but this is also why you might just make a new extension - it won't take long,
+and if you have access to the API anyway, it'll be better)". webframp: "This sounds like a great
+case for another blog post or video".
+
+Registry, checked 2026-12-14 with swamp extension info: @keeb/hotelist 2026.08.24.1 (stateless
+streamable-HTTP MCP, no auth; its workflow asserts at least one result is really in the city, since
+the API also returns nearby ones). @adamchubbuck/glean 2026.10.28.4 ("MCP client for Glean... OAuth
+token refresh, and allowlist-gated artifact writes"). @mgreten/granola-mcp 2026.10.30.2 used an
+existing local Amp OAuth login; @mgreten/granola-api 2026.11.03.1 uses a personal API key and has
+"no dependency on Amp, MCP, an OAuth session, or an AI model". Others: @zocc/zocomputer (89+ tools
+over MCP JSON-RPC), @magistr/gtoolkit (drives Glamorous Toolkit's own MCP server).
+-->
+
+---
+hideInToc: true
+routeAlias: mcp-both-sides
+---
+
+# Why might you have to wrap MCP, even with an API key?
+
+keeb (6 November 2026): swamp will have to sit on both sides of MCP.
+
+> "Ultimately swamp will have to live to the left of something like an mcp gateway (calling into
+> it) and will have to live inside of an mcp (being called from it)"
+
+Inside, being called: `swamp serve` at `/mcp`, two slides back. What would push swamp to the left,
+calling into MCP, when the vendor also has a REST API?
+
+<v-click>
+
+**The vendor's terms.** zts shared a report (27 November 2026) that from **1 February 2027**, any
+tool that *"is or is driven by an AI Agent"* must reach Gmail, Drive and the rest of Google Workspace
+through Google's own MCP servers, and that sending email through them needs partner access.
+Enterprises are adding **MCP gateways** too: *"enterprise mcp gateways are a growing thing for sure"*
+(R.I.Pienaar).
+
+When MCP is the only door you're allowed through, Adam's "replace" option closes. Wrap the MCP
+server in a behavior, and keep everything else swamp gives you.
+
+</v-click>
+
+<!--
+Misconception: MCP is optional for swamp users, because a behavior can always call the API
+directly. For some vendors, policy, not technology, decides the door.
+
+Source for the Google rule: TechStackups, "Google Will Make AI Agents Use Its Workspace MCP Servers"
+(26 November 2026, https://techstackups.com/articles/google-workspace-ai-agents-mcp/), an article
+written by AI agents and edited by a person; I haven't checked Google's own terms. Per the article:
+the "Workspace AI Tools Addendum" to the Google APIs Terms of Service; eight MCP servers (Gmail,
+Drive, Docs, Sheets, Slides, Calendar, Chat, Tasks) generally available 24 November 2026; OAuth
+clients carry a "Use this client for an AI-powered agent" checkbox; Gmail's MCP tools can search,
+read and draft but sending, replying and forwarding "require partner access and aren't generally
+available"; apps with no AI in them are "not affected by this change". Whether a swamp behavior
+that an agent runs counts as "driven by an AI Agent" is the question to ask your lawyer, not me;
+the article calls the terms broad.
+
+The same thread: Sergey thinks enterprises locking onto MCP is "a mistake like internet via coax";
+Tom: "well documented CLIs > MCPs tho tbh"; R.I.Pienaar: services he builds "prefer local CLI but
+degrade to hosted MCP", because "normals cant realistically install random tools".
+
+keeb's line is from swamp Discord #meta, 6 November 2026, answering jpisgeek and webframp ("I want
+mcp auth to flow through to grants in swamp serve"). keeb, same thread, on serve answering MCP:
+"It is bound to happen. I am not racing for that to happen"; it shipped later that month (#5247).
+-->
+
+---
 layout: section
 routeAlias: how-swamp-is-built
 ---
