@@ -9065,6 +9065,66 @@ once the escape rate gives confidence. The payoff is the "When can you stop" sli
 
 ---
 hideInToc: true
+routeAlias: draft-pr-ci
+class: compact-table
+---
+
+# Checks at PR time feel too late. Is a draft PR the fix?
+
+scooley, polling the Swamp Club (16 November 2026): one engineer keeps a long-running draft PR
+open so CI checks her work all along, and her team ignores draft PRs until they're marked ready.
+Hands up: who does this? Is it a good fix?
+
+<v-click>
+
+> "super common … it's not a great flow (because it centralizes testing and is a much slower
+> feedback loop) … in particular when the test suite grows" (Adam)
+
+</v-click>
+
+<v-click>
+
+| When the first check runs | Who answers | What the agent waits for |
+| --- | --- | --- |
+| **On the plan**, before any code | Plan review: *"our first checks happen to the plan"* (keeb) | Minutes; nothing to rewrite yet |
+| **In the agent's loop**, before the PR | The agent, running the verify workflow | Its own test run |
+| **On a draft PR**, after every push | The shared CI queue | Everyone else's jobs, then a context switch |
+
+maphew's catch: local checks only count when every machine runs them the same way. Swamp's verify
+loop is a versioned workflow, and the attestation lets CI confirm the same rules ran.
+
+</v-click>
+
+<!--
+Misconception: the problem is that checks run on the PR, so run the PR earlier. A draft PR moves
+the same slow, shared loop earlier; it doesn't shorten the loop.
+
+Source: swamp Discord #discussion, 16 November 2026. scooley: "This seems like an antipattern for
+the harness but now I'm curious how common it is". maphew: "it's a good way to slow things down,
+IME", and "test locally as much as possible before pushing, which in practical terms means
+establishing a common identical environment, which is usually where it breaks and makes PRs for
+testing becomes near essential." Adam: "@scooley super common". scooley: "FWIW I obviously agree
+shifting more to the prompt experience is why I'm here."
+
+keeb pointed at the lab: https://swamp-club.com/lab/4767, the Bog Flow at the bottom of the page.
+The TRIAGED step shows "Adversarial review (plan v1): 0 critical, 0 high", with 2 medium and 3 low
+findings about the plan's design (a catalog clear that would stall on a 300k-row table, duplicate
+data walks), all before any code. keeb: "this allows you to encode your judgment into the plan, and
+also for the different angles - architecture, code conformance, performance, security, etc. to have
+their say and to calibrate the plan accordingly." See the Bog Flow slide in Where Swamp Came From
+for the whole lifecycle.
+
+Paul Stack pointed scooley at his posts, "including the latest post on the reason for it - agent
+governance": "Governance in the Age of Agents" (stack72.dev, 11 November 2026).
+
+The attestation's checksums cover config (review prompts, workflow definitions, CLAUDE.md), not
+the machine: they show the same rules ran, not that two laptops are identical. maphew's worry
+about environments stands; checks that need a particular machine still belong in CI (see "When can
+you stop running CI on every branch?").
+-->
+
+---
+hideInToc: true
 routeAlias: two-ci-jobs
 class: compact-table
 ---
