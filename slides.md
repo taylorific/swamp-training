@@ -4059,6 +4059,175 @@ undefined; write .optional().describe("...").
 -->
 
 ---
+hideInToc: true
+routeAlias: harvest-extensions
+class: compact-table
+---
+
+# Should the platform team write every extension?
+
+Fifty teams' agents write behaviors. Five platform engineers can't write them all. What should the
+platform team do with the extensions other teams already wrote?
+
+<v-click>
+
+Matthew Skelton: run the platform like a garden, for **rapid, harvested, curated** innovation.
+
+| Step | What happens | In swamp |
+| --- | --- | --- |
+| **Forage** | Find what teams already built | Swampify finds chores; `swamp extension search` finds extensions |
+| **Harvest** | The platform team adopts the best one | The platform team publishes the extension under `@acme` |
+| **Recommon** | Every team can use the extension | Agents find `@acme/...` when they search before building |
+
+</v-click>
+
+<v-click>
+
+**Both sides choose.** The platform team may turn down a team's "cactus", and teams may skip the
+platform's extensions. The registry is a vending machine, not a butler: self-service, no ticket.
+
+</v-click>
+
+<!--
+Misconception: the internal platform is a cost center that builds everything, or a shared service
+that every team must use. Skelton: "I don't think we should aim to reduce cost by sharing the
+services", and "platform is like a really bad word" because people hear "a blob of technology".
+
+Ask the room first: fifty teams, five platform people. What does the platform team do? Then reveal.
+
+Source: Matthew Skelton, "What if your internal platforms could drive business innovation?",
+HYPR Live / Auckland Product Tank (https://www.youtube.com/watch?v=BFCe-198Iig). Team Topologies'
+definition he quotes: "a platform should accelerate the flow of value by reducing cognitive load for
+other teams", and the thinnest viable platform is "the smallest set of APIs, documentation and tools"
+that does that.
+
+The gardening words are his: "foraging, harvesting and recommoning" (the last one he credits to Jay
+Bloom). Recommoning "fertilizes new products": once an extension is in the registry, other teams
+build workflows on top of it that they couldn't before.
+
+Vending machine vs butler: Skelton found some people read "as a service" as a concierge who makes
+you a bespoke chocolate. He means a vending machine: "We don't need to speak to anyone." You can
+still ask the people who stock the machine for dill pickle chips, with evidence, asynchronously.
+
+Cactus: "The platform might say, I don't want a cactus... the streamline team has to care for that
+cactus for as long as they need to." And the other side: "teams and services outside of platform can
+also choose whether or not to use a platform. It's optional." The only exception he allows is
+something like single sign-on, and then the experience has to be first class.
+
+In swamp the optional part is literal: a repo trusts a collective only when someone runs
+`swamp extension trust add` (see "Which collectives does swamp trust?"), and nothing forces an
+agent to pull an extension it finds.
+-->
+
+---
+hideInToc: true
+routeAlias: harvester
+---
+
+# What does a harvest look like, stage by stage?
+
+mellens, on the Swamp Club Discord (14 November 2026): *"Trying to create this lovely wave."*
+
+<img src="/images/mellens-harvester-2026-11.png" class="h-[290px] mx-auto" alt="Harvester design: swamp extensions moving through Skelton's harvesting stages 0 to 6" />
+
+<v-click>
+
+<div class="text-sm">
+
+Each card is a swamp extension. Stages 0 to 5 are Skelton's: **call for capabilities**, candidate,
+value proposition, showcase, stewardship, **collaboration and adoption**. Stage 6, re-commoned, is
+mellens's own. Deferred and declined extensions stay at the stage where they stopped.
+
+</div>
+
+</v-click>
+
+<!--
+Ask the room first: the wave starts at stage 0 in the bottom-left corner. Who starts the harvest,
+the platform or the team that built the extension? Answer: the platform, with a call for
+capabilities ("Hey, has anyone got anything in this area?"). Then a team's extension becomes a
+candidate, the team states the value, the platform showcases the extension to find "buyers",
+negotiates stewardship, and a period of collaboration ends in adoption.
+
+The diagram's footnote: "After Matthew Skelton's harvesting diagram (Conflux 2024). The team and
+platform bands are the diagram's context only: Harvester does not record which team or platform an
+extension belongs to." Stage 6 is "Harvester's local interpretation: adopted by agreement and offered
+for voluntary use. Skelton's legend has no entry for 6."
+
+The example extensions on the cards: team-access, audit-trail, access-requests (call for
+capabilities), local-environments, release-notes (candidates), cost-insights deferred, legacy-deploy
+declined, service-catalog (showcase), audit-evidence (stewardship), preview-environments,
+dependency-review (collaboration), deploy-kit (adopted).
+
+Skelton's talk covers the same diagram: "the platform puts out a call... this team up here has been
+doing something around that... we can tidy it up a little bit, we can package it. There's a bit of
+negotiation and the platform inspects it. We shake hands over it." The point: "the internal platform
+does not need to do all innovation. We're expecting to pull it in from other places because it is
+happening already."
+
+mellens's follow-up: "Gives me something to think about while on vacation next week." The image is
+a design (1440 px desktop layout), cropped from the Discord thread.
+-->
+
+---
+hideInToc: true
+routeAlias: harvest-duplicates
+---
+
+# Three `truenas` extensions on the registry: waste, or the start of a harvest?
+
+randomfrequency, same day: *"How is everyone dealing with the fact that there might be multiple of a
+thing?"* Should the registry merge them into one?
+
+<v-click>
+
+> "people think this but … 53,541 postgres images on docker hub … i think this is a good thing!" (keeb)
+
+> "the best tend to rise and others that serve niche needs or personal preference survive as well" (ElOgro)
+
+Skelton agrees: admit that duplication will happen, then harvest the best one.
+
+</v-click>
+
+<v-click>
+
+**How does a platform team know a harvest took?** mellens wanted to see which operatives in a
+collective installed `@swamp/stagecraft`, and whether that number went up this week, to justify the
+investment after a talk on software factories. keeb's answer: the on-prem Swamp Club, with the
+telemetry redactions removed.
+
+</v-click>
+
+<!--
+Misconception: duplicates on a registry are waste, and the fix is a single blessed extension. ElOgro
+called that "a Highlander feature". Skelton's version of the same instinct: "rapid, isolated,
+duplicated innovation" is what makes the CFO ask "what are you doing?". His answer isn't to stop
+teams from building; it's to forage and harvest.
+
+randomfrequency linked https://swamp-club.com/extensions?q=truenas. `swamp extension search truenas`
+on 2026-12-14 lists @thomas/truenas, @keeb/truenas and @mccormick/truenas, plus three that mention
+TrueNAS (@me__zlxp/homelab, @mccormick/fleet, @mccormick/migrate). Check the count before presenting.
+
+webframp's practical answer, same thread: "tell your agent to look at them all for ideas but then
+build your own". bmonty: "I thought the swamp agent instructions included 'look for a thing that
+does this first'". They do: CLAUDE.md rule 1, "Search before you build". keeb: "you can ask your
+agent that question and it can search the extension registry".
+
+The adoption question (Discord, 14 November 2026, from 1:18 AM): mellens asked for "a daily and
+weekly leaderboard for extensions" scoped to "just people in my org's collective". keeb: "why".
+mellens: "if I do a big talk about software factories in my org I'd want to know if people had
+increased adoption... if I'm justifying my investment in swamp I'd want to know, eg, if people are
+using it to work with AWS or Minecraft." keeb: "there's a version of swamp club you can buy for
+on-prem which has all telemetry redactions removed and you could definitely have that data and
+more." Later keeb to jpisgeek: "It is very expensive. I am happy to share more though!"
+
+Skelton's matching story: a client that sells into healthcare, education and financial services had
+to report "effective digital asset usage by industry sector" for the stock market. An asset used by
+only one sector counted against them, so harvesting an asset and offering it across sectors became a
+financial reporting win, not just an engineering one.
+-->
+
+---
 layout: section
 routeAlias: one-repo-or-many
 ---
@@ -13609,3 +13778,5 @@ hideInToc: true
   https://medium.com/@yonatanzunger/are-we-building-the-right-ai-203cfc7effdc
 - **Thoughtworks Technology Radar**, Vol. 35 (November 2026), *Swamp* (Assess)<br>
   https://www.thoughtworks.com/radar/tools/swamp
+- **Matthew Skelton**, *What if your internal platforms could drive business innovation?* (HYPR Live, Auckland Product Tank)<br>
+  https://www.youtube.com/watch?v=BFCe-198Iig
