@@ -14023,16 +14023,16 @@ Guess first: after compaction in Claude Code, is the swamp skill still loaded?
 
 <v-click>
 
-**Part of it.** Claude Code *"re-attaches the most recent invocation of each skill after the summary,
-keeping the first 5,000 tokens of each"*, 25,000 tokens for all skills, newest first.
+**Only in the same process.** Claude Code *"re-attaches the most recent invocation of each skill
+after the summary, keeping the first 5,000 tokens of each"*. In our test, after `--resume` it didn't.
 
 <div class="grid grid-cols-2 gap-4 text-sm">
 <div>
 
 | Survives compaction | Doesn't |
 | --- | --- |
-| swamp's `SKILL.md` router (about 3,000 tokens) | The guides the agent opened with Read or grep |
-| | Skills invoked long ago, once the budget is full |
+| `SKILL.md` invoked in this process (all of it came back) | `SKILL.md` invoked before the session was resumed (both tests) |
+| The hook's message, after `/compact` or auto-compaction | The guides the agent opened with Read or grep |
 
 </div>
 <div>
@@ -14082,7 +14082,28 @@ skill again to restore its full content", and "put the most important instructio
 SKILL.md". Hooks (code.claude.com/docs/en/hooks): SessionStart matchers include compact, and for
 SessionStart "Claude Code adds plain-text stdout as context that Claude can see and act on". The
 PostCompact event has "no decision control", and its page doesn't say it can add context, so use
-SessionStart with matcher compact. The hook on the slide wasn't run through a real compaction.
+SessionStart with matcher compact.
+
+Tested 2026-12-14, Claude Code 2.1.346 in print mode (claude -p), with this hook printing a unique
+marker and appending to a log file, in a scratch folder. Each run loaded the swamp skill with the
+Skill tool, then compacted; the transcript (~/.claude/projects/.../<session>.jsonl) was checked for
+the compact_boundary, the hook output and an invoked_skills attachment, and the model was asked,
+with tools off, to quote the Routing Table's first row.
+Run 1: /compact in a resumed process (manual, 27,224 to 7,128 tokens). Hook fired; its output
+reached the model as "SessionStart:compact hook success: ..."; no invoked_skills attachment; the
+model had only the summary's list of section names.
+Run 2: a resumed process with CLAUDE_CODE_AUTO_COMPACT_WINDOW=100000 and
+CLAUDE_AUTOCOMPACT_PCT_OVERRIDE=20 (auto, 25,252 to 2,558). Hook fired and reached the model; no
+invoked_skills attachment.
+Run 3: skill invoked and auto-compaction in one process (window 100000, 30%; a Read of a 3,800-word
+file pushed it over; 34,720 to 18,574). Hook fired; an invoked_skills attachment carried the swamp
+skill, 11,723 characters, the whole SKILL.md body.
+So the documented re-attach worked within one process and didn't after a resume, manual or
+automatic. Runs 1 and 2 were both resumed, so the resume, not the trigger, is the likely cause; that
+wasn't isolated. Either way the hook ran every time, which is what makes it worth adding.
+Setting CLAUDE_AUTOCOMPACT_PCT_OVERRIDE alone did nothing: it is a percentage of the auto-compact
+window and "applies only in sessions that compact before the model's context limit". A file too
+large for the window made auto-compaction thrash and stop after three tries.
 
 swamp's SKILL.md on 20261214.174607.0: 1,497 words, 12,566 bytes, about 3,000 tokens at four
 characters per token, so the router fits the 5,000-token re-attach. The reference guides total
