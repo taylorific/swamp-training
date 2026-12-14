@@ -8210,6 +8210,117 @@ delivery era: hand-written, they tripled every engineer's work. A factory makes 
 
 ---
 hideInToc: true
+routeAlias: tests-first
+class: compact-table
+---
+
+# Should you tell the agent to write the test first?
+
+Red-green-refactor: write a test, watch the test fail (red), make the test pass (green), then tidy
+up. Kent Beck and Birgitta Böckeler both tried red-green-refactor with an agent. Did it help?
+
+<v-click>
+
+| | Kent Beck | Birgitta Böckeler |
+| --- | --- | --- |
+| **The try** | Built a B+ tree with an agent told to work one test at a time, and watched every step | Ran agents with and without test-first on three tasks; another model judged the code blind |
+| **What happened** | Correct and fast, though the code quality was weaker; Beck watched for the agent deleting or disabling tests | No clear quality gain, at 3 to 8.5 times the tokens; agents sometimes skipped or faked the red step |
+| **What they do now** | Keep the discipline, and supervise | Stopped asking for tests first; check the results: mutation testing, static analysis |
+
+</v-click>
+
+<v-click>
+
+Paul Hammant: both agree an agent's tests can't be trusted by default, and the point of red was
+never the ritual. *"A test that has never been seen failing proves nothing."* So move the lesson
+out of the prompt and into a check: *"the fix is a better check, not a sterner prompt."*
+
+</v-click>
+
+<!--
+Misconception: test-first is how you keep an agent honest, so put "use TDD" in CLAUDE.md. The
+instruction is the cheapest place for the lesson and, on Böckeler's evidence, the least reliable
+on its own.
+
+Ask the room first: did test-first help? Then reveal. This is the Thoughtworks research Adam cites
+on the previous slide: Böckeler is a Distinguished Engineer at Thoughtworks.
+
+Böckeler's numbers (martinfowler.com, "TDD inside the agent loop - theater or actual value?"):
+Sonnet 4.6 wrote the code, Opus 4.8 judged it blind; three greenfield tasks (small, medium,
+larger), five batches, two runs per approach per batch. Token cost of TDD over no-TDD: 8.50x
+small, 2.96x medium, 4.89x large (the metric includes cache reads, so it overstates dollars).
+Non-TDD runs took first and second place in the small task and the first medium round; TDD ranked
+first once, after the prompt was strengthened. Mutation scores showed no meaningful difference. She
+also saw tautological tests: "tests checked the implementation's output against itself". Her
+words: "I personally have stopped telling my coding agents to write tests first." She stresses
+the sample is small.
+
+Beck: "Augmented Coding: Beyond the Vibes" (newsletter.kentbeck.com). His system prompt asked for
+red-green-refactor, one test at a time, structural and behavioural changes in separate commits.
+He stopped the agent when he saw loops, features nobody asked for, or "any indication that the
+genie was cheating, for example by disabling or deleting tests" (as Hammant quotes him).
+
+Hammant's four places for the lesson ("Red-Green-Refactor Moves Into the Harness", 14 October
+2026): instructions (CLAUDE.md, AGENTS.md); objective checks (mutation testing, reddening, next
+slide); humans on the loop, improving the harness rather than each artifact (Kief Morris); and
+solid repo foundations an agent can copy. The bet he'd keep making: "objective checks".
+-->
+
+---
+hideInToc: true
+routeAlias: reddening
+---
+
+# The agent's new test passes. Does the test test the fix?
+
+The agent fixes the `>` bug in `check` and adds a test for a file of exactly `minBytes`. The test
+passes. Would the test also pass **without** the fix?
+
+<v-click>
+
+Hammant's **reddening**: take the fix away, keep the new test, and run the test. The test must go
+red. Put the fix back: the test must go green.
+
+```bash
+git checkout origin/main -- extensions/behaviors/file_check.ts   # old code, new test
+~/.swamp/deno/deno test --allow-read --allow-write extensions/behaviors/   # expect FAILED
+git checkout HEAD -- extensions/behaviors/file_check.ts          # the fix is back
+~/.swamp/deno/deno test --allow-read --allow-write extensions/behaviors/   # expect ok
+```
+
+> "A test that stays green with the production change taken away was never testing the change."
+
+</v-click>
+
+<v-click>
+
+You did this by hand in <Link to="test-catches-bug" title="Break the behavior: a test catches the bug"/>.
+Reddening makes that check a step every change goes through, however the agent wrote the test.
+
+</v-click>
+
+<!--
+Misconception: a passing new test is evidence the change works. It's evidence the test runs. A
+test written after the code, or a "red" step the agent faked, can pass with or without the fix.
+
+Source: Paul Hammant, "Red-Green-Refactor Moves Into the Harness" (paulhammant.com, 14 October
+2026; the reddening section was added 4 November 2026). His Claude named it "reddening". His
+version uses git stash before commit, or checks out the production code from origin/main, keeping
+the tests: "it is test-after in a sense, but it recovers the thing red-green was for." It catches
+honest test-first, faked red and test-after alike.
+
+Caveats from the post: a compile failure is a weak kind of red; a pure refactor should stay green,
+so the check must know what kind of commit it's looking at. Beck's habit of separating structural
+and behavioural commits makes that easy.
+
+Where to run it: Hammant suggests pre-push, or a CI job that runs each new test against the previous
+commit. In swamp, my suggestion (not Hammant's): a step in the agent's verify workflow, recorded as
+evidence like the "checks" evidence a stagecraft test stage reads, so a gate can refuse a test
+that never went red.
+-->
+
+---
+hideInToc: true
 ---
 
 # UAT is its own factory
@@ -14001,7 +14112,7 @@ wrong after linking, ask in the Discord.
 hideInToc: true
 ---
 
-# References (1 of 4)
+# References (1 of 5)
 
 - **Eric Evans**, *Domain-Driven Design* (2003) · **Vaughn Vernon**, *Implementing Domain-Driven Design* (2013)
 - **Swamp manual**, *How Swamp Works* and *Models, Types, and Methods*<br>
@@ -14018,7 +14129,7 @@ hideInToc: true
 hideInToc: true
 ---
 
-# References (2 of 4)
+# References (2 of 5)
 
 - **Nick (Keeb) Stinemates**, *Building Infrastructure Automation with Claude and Swamp*<br>
   https://keeb.dev/2026/02/03/ai-native-infrastructure/
@@ -14036,7 +14147,7 @@ hideInToc: true
 hideInToc: true
 ---
 
-# References (3 of 4)
+# References (3 of 5)
 
 - **Ahmed E. Hassan et al.** (incl. Paul Stack), *The Software Engineering Factory: Engineering Accountability and Control in the Age of Abundant Code* (2026)<br>
   <a href="https://sailresearch.github.io/sail-website/data/pdfs/2026_The_Software_Engineering_Factory_Engineering_Accountability_and_Control_in_the_Age_of_Abundant_Code.pdf">sailresearch.github.io/…/2026_The_Software_Engineering_Factory….pdf</a>
@@ -14053,7 +14164,7 @@ hideInToc: true
 hideInToc: true
 ---
 
-# References (4 of 4)
+# References (4 of 5)
 
 - **Jamie Stormbreaker**, *Setting up Swamp in a C# and Unity shop* · *What the Swamp registry reads from your extension*<br>
   https://reset.dev/blog/setting-up-swamp · https://reset.dev/blog/what-the-swamp-registry-reads/
@@ -14067,3 +14178,16 @@ hideInToc: true
   https://www.thoughtworks.com/radar/tools/swamp
 - **Matthew Skelton**, *What if your internal platforms could drive business innovation?* (HYPR Live, Auckland Product Tank)<br>
   https://www.youtube.com/watch?v=BFCe-198Iig
+
+---
+hideInToc: true
+---
+
+# References (5 of 5)
+
+- **Paul Hammant**, *Red-Green-Refactor Moves Into the Harness* (2026)<br>
+  https://paulhammant.com/2026/10/14/red-green-refactor-moves-into-the-harness/
+- **Birgitta Böckeler**, *TDD inside the agent loop: theater or actual value?*<br>
+  https://martinfowler.com/articles/exploring-gen-ai/tdd-in-the-agent-loop.html
+- **Kent Beck**, *Augmented Coding: Beyond the Vibes*<br>
+  https://newsletter.kentbeck.com/p/augmented-coding-beyond-the-vibes
