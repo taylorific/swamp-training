@@ -6181,6 +6181,10 @@ crochet or cooking pattern aloud based on where they are in the pattern.
 
 Checked on swamp 20261123.163311.0: without --dashboard, /apps answers 404. The capability list,
 and the absence of signals and vaults, come from the app guide in the swamp skill.
+Rechecked on 20261214.174607.0 (design/surfaces/apps.md, swamp serve --help): /apps still needs
+--dashboard, and no capability answers a signal or gate, reads a vault, or cancels a run (the broker
+never forwards a cancel naming a run). Capabilities added since: workers:read, federation:read,
+files:read, microphone, clipboard:write, and methods: entries for every behavior of a type.
 
 Who can use the app: when grants are on, a viewer needs a grant per app, or one for every app:
 swamp access grant create --subject group:ops --allow read --on 'access:swamp/apps/*'. A viewer
@@ -6330,6 +6334,169 @@ When an extension with an app is pushed, swamp checks every package in bun.lock 
 app's dependencies on npm and OSV. It refuses git, file or URL packages and overrides.
 
 Screenshot: Adam's video at 4:40, swamp serve on localhost:9091.
+-->
+
+---
+hideInToc: true
+routeAlias: apps-or-own
+class: compact-table
+---
+
+# Your own web app already drives swamp. Why switch to a swamp app?
+
+Dieter_be had agent-built web frontends calling the swamp CLI: "is that preferable over vibe coding
+my own app which does the same? why?" Guess first: what does a swamp app give you that yours doesn't?
+
+<v-click>
+
+<div class="text-sm">
+
+| | Your own web app | A swamp app |
+| --- | --- | --- |
+| **Hosting** | Yours to run: a server, a container, k8s | Part of the `swamp serve` you already run |
+| **Sign-in** | Yours to build | Serve's: a serve token, or under `--auth-mode oauth` a browser sign-in, no token to paste |
+| **Who may open the app** | Your code decides | Grants: `read` on `access:swamp/apps/<name>`, then the viewer's own grants |
+| **Reaching swamp** | The serve API, with a token you manage | The same API, limited to what `app.yaml` lists |
+| **UI** | Yours | Themed shadcn components, d3, live data hooks |
+
+</div>
+
+Stack72: *"any app can be built on top of swamp - there's nothing exclusive to the pieces of serve -
+just the auth."* keeb: *"If your app works then why change it."*
+
+</v-click>
+
+<!--
+Misconception: swamp apps are a new capability, something an outside app can't do. Everything an
+app does goes through serve's ordinary API; the difference is hosting and sign-in you don't build.
+
+Source: swamp Discord #discussion, 2026-12-03. Dieter_be (single user, no swamp serve; his apps
+call the CLI, like his lazyswamp): "should i switch to 'swamp apps'? is it better somehow?"
+keeb: "You should try! Swamp apps are cool because it just works for kicking off
+behaviors/workflows from a ui. I think it's best for internal apps at the moment. Not public facing
+ones." And: "If you are multiplayer/want auth to be handled by your collective scopes/some other
+reasons then yes. If your app works then why change it."
+bixu: "I mostly use Swamp apps if I don't want to add a new runtime layer (k8s or whatever) and/or
+if I don't want to worry about auth." Stack72: "Swamp auth has the auth. Add the grants for it et
+voila." Stack72: "I showed swamp apps to a customer and they were delighted, they didn't realise
+that they didn't need to figure out any hosting etc that it was just part of their swamp serve
+deployment." Dieter_be's summary: "auth + you get 'hosting' out of the box" (Stack72 ticked it).
+Stack72: "a swamp app doesn't just need to use swamp datastore - it can call out to your other
+systems as well - it's just an app." Dieter_be's feedback for the team: demos show "you can make a
+kanban board" without saying why; be explicit. This slide is that answer.
+
+jpisgeek, same day: "I did get irritated at having to paste a token via my phone so last night on
+my swamp server/apps I setup swamp Oauth... Worked like a charm. And exactly I didn't have to spin
+up or host any other abstractions." In swamp 20261214, token and OAuth modes both give the
+dashboard a server-side session cookie; OAuth mode adds a browser device-flow sign-in
+(design/primitives/serve.md). bixu may pitch "swamp apps vs. claude artifacts in q1 to my org".
+
+Solo without serve, CLI-calling apps are fine ("totally fair usage too", Stack72).
+-->
+
+---
+hideInToc: true
+routeAlias: swamp-watch
+---
+
+# One prompt, one status page: should the watch run inside what it watches?
+
+<div class="grid grid-cols-2 gap-4">
+<img src="/images/stack72-swamp-watch-2026-11.png" class="rounded border border-gray-600" alt="Swamp Watch app: 'The swamp is calm, all 6 dependencies are operational', a dependency map of GitHub, MongoDB Atlas, swamp-club.com and internal tools around Swamp, and the bog log of incidents back above water" />
+<div class="text-sm">
+
+Stack72 (25 Nov) asked his agent for a statuspage.io replacement: "a Swamp serve instance that has
+workflows that check out to services... every X period of time", plus "a Swamp extension, which has a
+web app as part of it". *"And it nailed the extension."*
+
+kneel: *"I would still rather not put my monitoring inside the thing it is monitoring."* Guess
+first: is kneel right?
+
+<v-click>
+
+**Yes, and so is the design.** Stack72: *"X monitors Y. You aren't limited with 1 swamp serve."* Run
+the watch on its own serve, like <Link to="serve-per-datacenter" title="a serve per datacenter"/>.
+
+</v-click>
+
+</div>
+</div>
+
+<!--
+Misconception: a swamp app is a view of the swamp it runs in, so monitoring with it means
+monitoring from inside. The app shows whatever its serve's workflows collect; that serve can watch
+other systems, including another swamp serve.
+
+Source: swamp Discord #discussion, 2026-11-25. Stack72: "Over the thanksgiving break, I think I'm
+going to build a statuspage.io replacement using swamp" (sntxrr: just use Uptime Kuma). Stack72:
+"I am building one as a swamp extension that can be installed with a web app and the ability to
+run in a swamp serve. I think it's a good showcase of how a bunch of things can easily come
+together in there." The full prompt asked for configurable services and period, "the dashboard
+enabled with an app that shows those services as direct dependencies of my system", starting with
+GitHub, a theme of its own, and a terminology table: All systems operational = The swamp is calm;
+Degraded performance = Murky waters; Partial outage = Rising waters; Major outage = Swamp
+emergency; Incident resolved = Back above water; Subscribe to updates = Join the watch; Incident
+history = The bog log. "it's a live check against a few of our deps and I can add new ones. it was
+red for some then turned green on a call as they resolved."
+
+On 2026-12-03 jpisgeek "stole your swamp watch prompt" for homelab apps; Stack72: "Swamp watch has
+evolved well - I can publish the extension". As of 2026-12-14 it isn't on the registry
+(@magistr/swamp-watch, 2026.11.06.1, is an unrelated, earlier extension).
+-->
+
+---
+hideInToc: true
+routeAlias: apps-built
+class: compact-table
+---
+
+# What have people built as swamp apps since launch?
+
+Apps shipped on 20 November. Guess first: what did people build in the first three weeks?
+
+<v-click>
+
+<div class="text-sm">
+
+| Who | The app | From the Discord |
+| --- | --- | --- |
+| keeb, for the swamp team | An app over the team's CRM | Stack72: "it's 🔥" |
+| Sinklu | A dashboard for a vulnerability scanner's results | Instead of Grafana, which "would add complexity" |
+| Sergey | SBOM Explorer in `@magistr/sbom`: a map of dependencies with vulnerabilities | bixu: "I didn't even think of dataviz for this kind of stuff yet" |
+| keeb | Seasonal anime tracking, over a library in swamp | Data swamp already held |
+| jpisgeek | Homelab apps and dashboards | OAuth sign-in: no token to paste on a phone |
+| swamp team | Stagecraft Studio as an app | Planned: Stack72 said "yes" on 25 Nov |
+
+</div>
+
+</v-click>
+
+<v-click>
+
+Adam: *"I keep finding myself surprised by how well agents build visualizations with D3 and React."*
+
+</v-click>
+
+<!--
+Misconception: apps are for pretty dashboards. Most of these are working tools over data a swamp
+already holds, and each skipped a piece of infrastructure (Grafana, a hosted web app, a token).
+
+Sources, swamp Discord #discussion: Stack72 2026-12-08: "We've built a swamp app on top of our crm
+and it's 🔥 - @keeb has done something fantastic there". Sinklu 2026-12-07: "was going to put the
+data collected by swamp serve into a grafana dashboard which would add complexity and asked codex
+if i can use swamp serve apps." Sinklu also asked for an Open button on the Manage apps page;
+Stack72: "the idea is that the management is not the place to open it from... but opening it can be
+in multiple places." Sergey 2026-12-11: @magistr/sbom, "SBOM + vulnerability scan (SCA)" (syft for
+the bill of materials); after Stack72 said he planned one "with a web app as part of it", Sergey
+"added webapp", then a "map of deps with vulns". Registry 2026-12-14: @magistr/sbom 2026.12.12.3,
+content types models and apps, app "SBOM Explorer". bixu: "I didn't even think of dataviz for this
+kind of stuff yet." keeb 2026-12-07: "an app built on top of my anime library - seasonal anime
+tracking". jpisgeek 2026-12-03 (see the earlier slide). kneel 2026-11-25: "Am I right in assuming
+that Stagecraft Studio will be available eventually under Swamp Serve's 'Apps'?" Stack72: "yes".
+
+Counterpoint, keeb 2026-12-05: his CRM prep tools are "a thin veneer of a herdr pane sitting on
+top of data in swamp", "fully redundant with swamp apps, just 1 less place i have to go to". An
+app is one way to look at swamp data, not the only one.
 -->
 
 ---
