@@ -4,7 +4,8 @@ A register of swamp's design decisions and the reasons for them. It covers the
 reasons the swamp team has stated and the ones nobody has written down yet.
 
 Started 2026-12-14 against swamp 20261214.174607.0 (`~/.swamp/source/design`)
-and the swamp Discord export up to 2026-12-14.
+and the swamp Discord export up to 2026-12-14. Updated the same day with
+Stack72's answer to swamp-club lab #5848.
 
 ## Why this exists
 
@@ -24,6 +25,34 @@ explains." About 30 of the 51 design docs have no Why section, including
 `behaviors.md`, `workflows.md`, `vaults.md`, `architecture.md` and
 `access-control.md`.
 
+## What the swamp team said
+
+We filed the open questions as swamp-club lab #5848
+(https://swamp-club.com/lab/5848). Stack72 answered on 2026-12-14 and closed
+the issue as **not planned**:
+
+- **Declined:** a list of project-wide promises, a ranking for when they
+  conflict, and a Why section in every primitive doc.
+- **Instead:** "a documentation change where we can identify a decision someone
+  needs to make and show that our current guidance is missing, ambiguous or hard
+  to find." Tell the team where you looked first and what you expected.
+- **Filing bugs:** "You don't need to find a written rule that swamp broke
+  before reporting a bug ... The burden is on us to explain why the behaviour is
+  correct."
+- **Kept open, separately:** compatibility. "How much notice will I get before a
+  workflow that runs today needs editing?" is "a fair question", and the team has
+  to decide what notice and migration support it will offer before publishing a
+  commitment.
+- **What the team will be held to, for #4766:** "If you target `web-1` and call
+  that child without overriding placement, you shouldn't have to repeat `web-1`
+  throughout the child ... If a future release silently sends that work to the
+  orchestrator, I'd treat that as a regression."
+
+So Part 1 below is the history of a proposal the team declined, not a list of
+rules to test a report against. Part 2 and the answers at the end carry the
+team's reasons where Stack72 gave them. Quotes marked **Team (#5848)** come
+from that answer.
+
 ## How to read it
 
 Every reason carries one of three marks:
@@ -34,7 +63,7 @@ Every reason carries one of three marks:
   policy, until the docs adopt them.
 - **Not stated**: no reason found. Where a reason seems likely, it is labelled
   _inferred_ and needs the team to confirm or correct it. The question to ask is
-  in [Open questions](#open-questions-for-the-swamp-team).
+  in [The questions we asked](#the-questions-we-asked-and-the-answers).
 
 Nothing here is a reason the swamp team has not given, unless it is labelled
 _inferred_. Sergey's eight rules (2026-11-21) were inferred from the docs by an
@@ -48,18 +77,20 @@ _inferred_ line the same way.
 Sergey's test for a report: "Breaks a rule = bug. Keeps a higher rule over a
 lower one = design choice. No rule covers it = question." The test only works if
 the rules are written down. These are the candidate rules, checked against the
-docs.
+docs. **The swamp team declined both the test and the list (#5848)**: a bug
+report needs no written rule, and a promise this broad wouldn't tell anyone what
+to change. The last column gives the team's answer.
 
-| # | Candidate rule | Status | Evidence |
-| --- | --- | --- | --- |
-| P1 | A workflow that works locally gives the same result on serve and on workers | **Partly docs** | Stated for the environment only: "To keep remote runs the same as local ones, the orchestrator snapshots its full environment and ships it with every dispatch" (`enablers/remote-execution.md`). Nested runs inherit the caller's placement since #4766 (same file). No general promise |
-| P2 | The closest placement field wins, with no merging across levels | **Contradicted by docs** | "job-level overrides workflow, step-level overrides job, and an omitted field inherits from the parent" (`enablers/remote-execution.md`). Fields merge |
-| P3 | Data is written once and never changed | **Docs** | "It never changes once written; a new write adds a new version" (`architecture.md`). Why: `primitives/data.md` §Why |
-| P4 | A secret lives only in a vault | **Docs** | "Secrets resolved at run time, never frozen into YAML" (`design/README.md`); sensitive fields are moved to a vault before data is written (`primitives/data.md` §Why) |
-| P5 | Definitions live in git, runtime data in the datastore | **Docs** | "Definitions are tracked in git; data lives in the datastore and never is" (`architecture.md`) |
-| P6 | Anything swamp produces can be queried through swamp | **Not stated** | Sergey marked it "proposed" |
-| P7 | If `validate` passes, the run doesn't fail for a reason `validate` could have found | **Not stated** | Sergey marked it "stated for expressions, proposed for all"; no such sentence found in `expressions.md` or `workflows.md` |
-| P8 | Swamp hosts no agent and calls no LLM | **Docs** | "It never calls an LLM API and knows nothing about CI platforms. Agents drive swamp; swamp does not host one" (`architecture.md`, "What swamp deliberately does not do") |
+| # | Candidate rule | Status | Evidence | Team (#5848) |
+| --- | --- | --- | --- | --- |
+| P1 | A workflow that works locally gives the same result on serve and on workers | **Declined** | The environment is forwarded "to keep remote runs the same as local ones", but the worker keeps its own `HOME`, `PATH` and other host values (`enablers/remote-execution.md`) | "I'd expect the same placement rules to apply wherever the workflow runs. I wouldn't promise identical results across machines." A workflow can depend on a file, a tool, an account or a system that exists only on one host |
+| P2 | The closest placement field wins, with no merging across levels | **Contradicted by docs** | "job-level overrides workflow, step-level overrides job, and an omitted field inherits from the parent" (`enablers/remote-execution.md`). Fields merge | Within one workflow, placement resolves field by field: job labels and a step's platform both apply. Across a workflow call, a child that sets its own placement for a step drops the caller's selectors and pin |
+| P3 | Data is written once and never changed | **Docs** | "It never changes once written; a new write adds a new version" (`architecture.md`). Why: `primitives/data.md` §Why | Not disputed |
+| P4 | A secret lives only in a vault | **Docs** | "Secrets resolved at run time, never frozen into YAML" (`design/README.md`); sensitive fields are moved to a vault before data is written (`primitives/data.md` §Why) | Not disputed |
+| P5 | Definitions live in git, runtime data in the datastore | **Docs** | "Definitions are tracked in git; data lives in the datastore and never is" (`architecture.md`) | Not disputed |
+| P6 | Anything swamp produces can be queried through swamp | **Declined** | `swamp data query` finds data artifacts by metadata and JSON content (`enablers/data-query.md`) | "Anything" would take in progress messages, diagnostics and transient events, which raises what to keep, for how long and who reads it. Report the information you tried to retrieve and couldn't |
+| P7 | If `validate` passes, the run doesn't fail for a reason `validate` could have found | **Declined as a guarantee** | `validate` and `evaluate` deliberately leave `env` unresolved (`enablers/expressions.md`) | A guarantee "doesn't tell the person running the command which checks actually ran". But an invalid literal the validator had the schema for, found only after earlier steps changed things, is "a very useful report": send the smallest example |
+| P8 | Swamp hosts no agent and calls no LLM | **Docs** | "It never calls an LLM API and knows nothing about CI platforms. Agents drive swamp; swamp does not host one" (`architecture.md`, "What swamp deliberately does not do") | Not disputed |
 
 ### Compatibility: what is promised across releases?
 
@@ -82,16 +113,28 @@ This is the gap behind the #4766 argument. What exists:
   specification. We have an api and it's documented."
 
 **Not stated:** what counts as a breaking change, how long a deprecated name or
-format keeps working, and whether "worked locally, fails on a worker" is a bug by
-definition. See questions 1–3.
+format keeps working, and where a breaking change is announced.
+
+**Team (#5848):** this is the one question Stack72 kept open. The answer differs
+for someone reading workflow YAML, an extension author compiling against an API
+and an operator opening an existing datastore. "I wouldn't infer a support window
+from a Discord conversation or from the way we handled a previous migration." He
+would start from "a concrete upgrade decision someone needs to make" and the
+interface it depends on. Until then, the Discord quotes above describe past
+practice, not a commitment.
 
 ### When promises conflict
 
-**Not stated** anywhere. Sergey's proposed order was "secrets > data integrity >
-frozen API > P1 > throughput". The #4766 discussion was exactly this conflict:
-Sven read it as compatibility (P1) against scalability; Stack72's answer was
-that "placement was declarative and would chose a worker unless you chose
-differently" (2026-11-20). See question 2.
+Sergey's proposed order was "secrets > data integrity > frozen API > P1 >
+throughput". Sven read #4766 as compatibility (P1) against scalability.
+
+**Declined (#5848).** Stack72 wouldn't want anyone to read "secrets > data
+integrity" "as permission to silently lose data whenever a secret is involved":
+swamp can often satisfy both by refusing an operation before writing anything and
+saying what to correct. A useful decision names one operation, its constraints,
+what swamp does when it can't satisfy them and the state the user is left in.
+Bring a case where two documented behaviors really conflict; there's no
+project-wide ranking.
 
 ---
 
@@ -115,8 +158,8 @@ differently" (2026-11-20). See question 2.
 | Decision | Status | Reason |
 | --- | --- | --- |
 | "Model" renamed to "behavior" in what people read | **Team** | Stack72, 2026-10-14: "it'll help people understand it better". Stored formats kept `model` (**Docs**, `behaviors.md`) |
-| A type in TypeScript with Zod schemas; a definition in YAML | **Not stated** | _Inferred_: code where logic is needed, data where an agent or person only fills in arguments, and schemas that `validate` can check before a run. See question 4 |
-| Data a behavior writes can only be rewritten by the same definition | **Docs**, fact only | `behaviors.md` states the rule; no reason given. See question 5 |
+| A type in TypeScript with Zod schemas; a definition in YAML | **Docs** and **Team (#5848)** | `architecture.md` ("The story, top down") describes the split. Stack72: the useful question is where to put a change. A second instance of an existing behavior, or composing existing methods, is YAML. Teaching swamp to talk to a new system needs an implementation, and that's TypeScript. He didn't reconstruct the original reason for choosing those languages |
+| Data a behavior writes can only be rewritten by the same definition | **Docs** and **Team (#5848)** | Two properties: an existing version stays immutable, and swamp checks the owner before allocating a new one (`primitives/data.md`, write path step 2). Stack72: otherwise "the consumer could start reading a different producer's output without changing its reference". If you need to transfer ownership, tell the team the use case |
 | Lifecycles: the state machine sits in the behavior type | **Docs** and **Team** | `enablers/lifecycles.md` §Why covers the mechanism. Stack72, 2026-12-13: "It's no longer controlled by the agent, it's controlled directly in swamp", so flows can be locked down "for SOC2 processes" |
 
 ### Data
@@ -134,9 +177,10 @@ differently" (2026-11-20). See question 2.
 | Decision | Status | Reason |
 | --- | --- | --- |
 | Workflows are YAML DAGs, not code | **Not stated** | Adam's Temporal comparison (above) implies it: Temporal "is always implemented by writing code". See question 4 |
-| Expressions are CEL | **Not stated** | _Inferred_: CEL is side-effect free and type-checkable, so `validate` can check expressions before a run. See question 6 |
-| Placement is declarative; an unplaced step may run on any matching worker | **Team** | Stack72, 2026-11-20: "we made an explicit design that placement was declarative and would chose a worker unless you chose differently". Why "any worker" rather than "where the parent ran" was the default is **not stated** |
-| Nested workflows inherit the caller's placement | **Docs** for the rule | `enablers/remote-execution.md`; changed in #4766. The reason for the change is in the Discord, not the docs |
+| Expressions are CEL | **Team (#5848)**, partly | CEL "gives us a common way to express references and conditions in YAML", and some expressions can be inspected before a run. Stack72 wouldn't claim static validation was the original reason "without evidence for that decision". Checking an expression differs from resolving it: `validate` and `evaluate` leave `env` unresolved, since a laptop can't know serve's environment (`enablers/expressions.md`) |
+| A method with no effective placement runs on the orchestrator | **Team (#5848)**, correcting our question 8 | The premise "an unplaced step runs on any matching worker" was wrong. A step with no placement written on it may still inherit one. With no effective placement, a method runs locally on the orchestrator when allowed; in remote-only mode serve refuses an unplaced non-internal method (`method_execution_service.ts`). Swamp doesn't pick an arbitrary worker. A label selector can land on any matching worker; a pin names one |
+| Nested workflows inherit the caller's placement, including its worker pin | **Docs** and **Team (#5848)** | `primitives/workflows.md` and `enablers/remote-execution.md`; changed in #4766 (swamp PR #3846), tested in `placement_test.ts`. The reason: a job targets `web-1`, installs Caddy, then calls a child to set capabilities on that binary. If the child ran on the orchestrator, "both steps could even succeed and leave the deployment wrong". Opt out with `placement: own` on the call, or placement in the child |
+| A child's own placement drops the caller's selectors and pin | **Docs** (`primitives/workflows.md`) | "Otherwise a specific target from the caller could override the pool the child explicitly chose." Stack72 cites it as the kind of reason worth keeping beside the rule |
 
 ### Vaults and secrets
 
@@ -162,7 +206,7 @@ differently" (2026-11-20). See question 2.
 | One port for every transport | **Docs** | `primitives/serve.md` §Why: one TLS certificate, firewall rule and `--server` URL |
 | Shared control store, no gossip | **Docs** | `primitives/serve.md` §Why |
 | Workers connect out; the orchestrator holds all state | **Docs** | `enablers/remote-execution.md` §Why this shape: workers sit behind NAT and in CI; one point for authorization and audit |
-| Grants apply only through serve; a local `swamp` run is never checked | **Docs**, fact only | `enablers/access-control.md` states it. **Not stated** why. See question 7 |
+| Grants apply only through serve; a local `swamp` run is never checked | **Docs** and **Team (#5848)** | Serve enforces grants in its request handlers, and a direct local run doesn't pass through them (`enablers/access-control.md`). Stack72: don't read that as "every local user is trusted", nor think identifying the local user would enforce the policy. A team that wants grants checked must send the operation through serve. `swamp datastore claim` makes a v3 datastore refuse direct writes and route them through serve, which protects the shared datastore; "It doesn't turn every local invocation into a request authorised by serve" |
 | MCP is off by default and refused under `--auth-mode none` | **Docs**, partly | `surfaces/mcp.md`: "since that mode checks no token" |
 
 ### The agent interface
@@ -177,37 +221,28 @@ differently" (2026-11-20). See question 2.
 
 ---
 
-## Open questions for the swamp team
+## The questions we asked, and the answers
 
-Each would turn a **Not stated** row into a rule that a user, or the user's
-agent, can apply without asking.
+Filed as swamp-club lab #5848. Stack72 answered each one on 2026-12-14; the
+rows above carry the detail.
 
-1. **Local and remote parity.** Is "a workflow that works on local swamp gives
-   the same result on serve and on workers" a promise? If so, is a difference
-   a bug by definition? (P1; swamp-club#4766.)
-2. **Conflict order.** When two promises conflict, which wins? Is Sergey's
-   order ("secrets > data integrity > frozen API > P1 > throughput") right?
-3. **Compatibility policy.** What is a breaking change for workflow YAML,
-   definition YAML, the behavior API, the extension format and the datastore?
-   How long does a deprecated name keep working? Where is a breaking change
-   announced?
-4. **YAML for definitions and workflows, TypeScript for types.** Why this
-   split rather than all code (like Pulumi or Temporal) or all YAML?
-5. **Definition-bound data.** Why can only the same definition rewrite a
-   behavior's data?
-6. **CEL.** Why CEL for expressions? Is "`validate` can check it" (P7) part of
-   the reason, and is P7 a promise?
-7. **Local runs skip grants.** Is this because the repo owner is trusted, or
-   because a local run has no identity to check? What should a team do that
-   wants every run checked (`swamp datastore claim`)?
-8. **Default placement.** Why does an unplaced step run on any matching worker,
-   rather than where its parent ran or on the orchestrator?
-9. **P6 and P7.** Should "anything swamp produces can be queried through swamp"
-   and "if validate passes, the run doesn't fail for a reason validate could
-   find" become promises?
-10. **Where reasons live.** Could the decisions in "the internal dossier" that
-    still shape behavior today get a one-line public summary each? Or could each
-    primitive doc get a Why section that states its promises?
+| # | Question | Answer |
+| --- | --- | --- |
+| 1 | Is "works locally, same result on serve and workers" a promise? | **No.** The same placement rules apply everywhere; results can differ because hosts differ. "If swamp ignores an explicit worker target, I'd investigate swamp" |
+| 2 | Which promise wins in a conflict? | **No ranking.** Bring the specific operation and case |
+| 3 | What is the compatibility policy? | **Open.** The one question kept for a separate discussion; start from a concrete upgrade decision |
+| 4 | Why YAML for definitions and workflows, TypeScript for types? | Configure or compose in YAML; teach swamp a new system in TypeScript (`architecture.md`) |
+| 5 | Why is data tied to its definition? | So "latest" can't silently switch to a different producer |
+| 6 | Why CEL? Is P7 a promise? | A common expression language for YAML; static validation isn't claimed as the reason. P7 is not a guarantee |
+| 7 | Why do local runs skip grants? | Grants live in serve's handlers. To have them checked, go through serve; `datastore claim` protects writes, not every local command |
+| 8 | Why does an unplaced step run on any matching worker? | **It doesn't.** With no effective placement it runs on the orchestrator, or serve refuses it in remote-only mode |
+| 9 | Should P6 and P7 become promises? | **No**, but report the data you couldn't retrieve and the invalid literal `validate` should have caught |
+| 10 | Where should reasons live? | In the doc that owns the behavior, where the decision is made (`design/README.md`). Counting Why headings doesn't measure that |
+
+Our premise in question 10 needs the same correction. "About 30 of the 51 design
+docs have no Why section" counted headings, and `primitives/workflows.md` is one
+of them. It still explains, beside the rule, why a child's own labels drop an
+inherited target.
 
 ## Sources
 
@@ -217,5 +252,8 @@ agent, can apply without asking.
 - swamp Discord export (`#discussion`, `#announcements`, `#meta`), quoted with
   the speaker and date.
 - Adam, "Swamp Applications!", Swamp Club YouTube, 2026-11-24.
+- swamp-club lab #5848, "Document swamp's promises and the reasons behind its
+  design choices", filed 2026-12-14; Stack72's answer the same day, closed as
+  not planned.
 - The 2026-11-20/21 thread between SvenDowideit, Stack72, keeb and Sergey; see the
   deck's "Bug or design?" slide (`bug-test`).
