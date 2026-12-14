@@ -5871,6 +5871,58 @@ Reading the schema tells you the whole request format:
 
 ---
 hideInToc: true
+routeAlias: ephemeral-poll
+---
+
+# Polling every minute moves 100 MB of JSON. How do you stop the churn?
+
+rcrowley (8 Dec) polls for work rather than exposing webhooks to the Internet. By his agent's
+estimate, each tick churns "more than 100MB of JSON to/from S3". Guess first: a bigger machine?
+
+<v-click>
+
+**Don't store what only one run needs.** Mark the step's outputs ephemeral:
+
+```yaml
+      - name: check
+        task:
+          type: behavior
+          behaviorType: command/shell
+          behaviorName: queue-check
+          methodName: execute
+          inputs: { run: "..." }
+        dataOutputOverrides:
+          - { specName: result, lifetime: ephemeral }
+          - { specName: log, lifetime: ephemeral }
+```
+
+Later steps still read the data (`steps.check.outputs`); nothing lands in the datastore. rcrowley,
+next day: *"Night and day difference in how much work the Swamp server's doing."*
+
+</v-click>
+
+<!--
+Misconception: every output has to be stored, so a busy poller needs a bigger server or a
+cleanup job. Lifetime is per output, and a step can override it.
+
+Source: swamp Discord #discussion, 2026-12-08. rcrowley: "For [waves arms] security reasons I'm
+keen to organize my swamp serve around polling for work rather than listening on the Internet for
+webhooks... each minute's tick runs a couple of workflows". John: a time-based datastore GC (~7
+days), or a private poller in a cloud function that publishes to pub/sub only when there's work.
+Adam: "try asking your agent to override all the data specs to be ephemeral/workflow bound, and
+then it won't write them to the store at all". Stack72 linked the manual's "Use Ephemeral Data in
+Workflows". 2026-12-09, rcrowley: "Ephemeral data works a treat!"
+
+Tested 2026-12-14 on swamp 20261214.174607.0: a two-step workflow with these overrides passed
+swamp workflow validate; the second step echoed the first step's stdout; afterwards
+`swamp data list queue-check` showed only swamp's two method-summary reports, no result or log.
+Ephemeral data lives in a per-run in-memory store capped at 512 MB (SWAMP_EPHEMERAL_BUDGET), and
+doesn't survive a suspension: a resumed run starts without it. Other lifetimes: a duration
+(Nm/h/d/w/mo/y), job, workflow, infinite.
+-->
+
+---
+hideInToc: true
 routeAlias: serve-safety
 ---
 
@@ -6045,6 +6097,163 @@ read the bucket: the bucket holds every data version, run history and audit log.
 
 ---
 hideInToc: true
+routeAlias: multiplayer
+class: compact-table
+---
+
+# Multiplayer: System Initiative meant one canvas. What does swamp mean?
+
+SI sold "Multiplayer IaC": people editing one infrastructure diagram together, live. Adam (Jan
+2026): that engine *"makes things just too 'weird' for most folks."* Guess first: what does
+multiplayer mean in swamp?
+
+<v-click>
+
+| A team needs | In swamp |
+| --- | --- |
+| One shared state | One datastore behind `swamp serve`; v3 team mode lets many people write at once |
+| Everyone acts as themselves | Serve tokens or OAuth, grants per person, even through a bot (<Link to="bot-link" title="next slides"/>) |
+| To see each other's work live | Apps and the dashboard react to data changes, whoever made them |
+| To hand work over | Approval gates, signals, <Link to="lifecycles" title="lifecycles"/>, stagecraft tickets |
+
+Adam (19 Nov), on apps: *"it should be pretty easy to make it multiplayer, assuming you are just
+reacting to changes in swamp."*
+
+</v-click>
+
+<!--
+Misconception: multiplayer means real-time co-editing, like Figma or SI's canvas. In swamp nobody
+edits the same thing at once: people and agents change shared data through behaviors and
+workflows, each as themselves, and everyone else's views update.
+
+Sources. SI: Swamp Club Discord 2023-11-17 and 2023-11-27 (Stack72 demoed co-authoring in the code
+editor and a heads-up to everyone in a workspace, with thumbs up or down, before one person applied
+or imported changes). tomv_1 2025-09-25 asked what happened to "Multiplayer IaC... real time
+collaboration on the canvas like you do on tools like Mural or Miro - but for infrastructure".
+Adam 2026-01-27: "we found elements of the right design (ai agents, digital twins, fast feedback
+loops, deterministic workflow) but put it on an engine designed for multiplayer visual
+composition. That engine (while cool as fuck, and I'm very proud of it) makes things just too
+'weird' for most folks."
+
+swamp, 2026: crudec asked "multiplayer?" about apps on 2026-11-19; Adam's answer is on the slide.
+The apps announcement (2026-11-24): apps "inherit the logged in users permissions, are
+multiplayer". Adam's Team Board ("Can an app change anything?"): other open boards update live.
+keeb 2026-12-03: swamp apps if "you are multiplayer/want auth to be handled by your collective
+scopes". Stack72 2026-11-30: "Team mode is what v3 datastore enables - it's what's required to
+support multiple concurrent reads / writes and true HA. Couple that with running multiple
+workspaces on a swamp serve instance."
+Co-editing with agents exists elsewhere: Zed's Delta (delta.dev, "A Multiplayer Environment for
+Coding with Agents": teammates and agents in shared threads with the code changes kept in
+context; keeb 2026-08-12: "zed entering the herdr game"). jpisgeek tried it (2026-09-21) and
+still sees such tools as experiments; Stack72: "the first of many of new git replacement tools".
+Delta shares a coding conversation; swamp shares the operational state and history.
+Agents as players: jpisgeek 2026-11-20 wants "a shared world model of agentic+human work that is
+just queryable"; Stack72 runs a coordinator agent across about eight task agents; bixu: "It's
+getting discussed a lot at $job, I haven't seen amazing proof yet."
+-->
+
+---
+hideInToc: true
+routeAlias: team-mode
+class: compact-table
+---
+
+# Three people write one datastore at the same moment. What keeps it consistent?
+
+Guess first: a lock on the bucket, or something else?
+
+<v-click>
+
+**Datastore v3 in team mode.** One serve leads and writes; the others forward writes to it and
+follow its commit log. Stack72's 12-hour test (2 Dec): a leader and a standby, three members
+(one across the US), people with different grants, the leader stopped mid-save.
+
+| Measured | Result |
+| --- | --- |
+| Saves | All 56,906 in the leader's history exactly once; every member's offline queue empty |
+| Worst hour | 99.0–99.5% success on every member, against a ≥93% target |
+| Restore | The 716 MB database rebuilt from its cloud backup in about 12 s |
+
+Moving from v2: `swamp datastore migrate-v3 rehearse`, then `cutover` (and `revert` if needed).
+
+</v-click>
+
+<!--
+Misconception: a shared bucket is a team datastore. On v2, "serve instances never talk to each
+other" (design/architecture.md); kneel serialized all stagecraft work through one agent to stop
+contention (2026-12-02), and Stack72 answered "this will fix that".
+
+Source: Stack72, swamp Discord 2026-12-02: a dedicated Google Cloud test environment; Team A on v3
+team mode (leader and standby behind a load balancer, three members), Team B on v2 for a baseline;
+the commit log replicated continuously to Cloud Storage "so a lost server can be rebuilt from it";
+leader failures, members cut off mid-command, 12-hour soaks with backup restores at intervals.
+History grew only 1.07x, against a <=1.3x limit. "v3 is the right path that we can solidify
+different datastores on top of. there's too much variety between local and remote right now".
+Earlier, 2026-11-25: "K2 (#5089) has merged. A 32-step parallel workflow through the server now
+completes with zero failures, about 2.5x faster than before, where v2 can't complete it at all."
+
+Migration in the field: keeb (2026-12-11) moved "the oldest swamp project repo in existence" from v2
+to v3 (serve on the v3 datastore in MongoDB). Gotchas: old serve and worker tokens didn't come
+across cleanly, so he minted new ones with the same principals; and "while serve holds the writer
+lease, the laptop checkout can't read its own vault", so laptop commands must go through serve.
+That is `swamp datastore claim`: direct writes are refused and writes go through serve
+(`release` undoes it). A day later: 725 runs in 24 hours, none failed; the 10-minute schedule ran
+144 times with no gaps. rcrowley volunteered S3 v2-to-v3 testing ("97% of serve time's spent
+there"); Stack72 2026-12-12: "Thanks for confirming that it's working for you @rcrowley - it's a
+much better design". 2026-12-10: a v3 conformance suite for datastore extensions; an agent
+upgraded keeb's MongoDB extension to pass it.
+Checked on swamp 20261214.174607.0: migrate-v3 has rehearse (build and verify a full v3 copy while
+v2 keeps serving), cutover (short write freeze), verify, revert and finish (buckets).
+-->
+
+---
+hideInToc: true
+routeAlias: bot-link
+class: compact-table
+---
+
+# A Discord bot spins up VMs for every player. Whose grants apply?
+
+keeb's bot runs VM commands for a whole Discord: `!spawn <name> [hours]` makes a throwaway VM.
+Guess first: does each command run as the bot, or as the player?
+
+<v-click>
+
+**As the player, once they link.** A player types `!link` and approves on swamp-club. From then on
+the bot acts as that person, and the audit says so.
+
+| Piece | What swamp does |
+| --- | --- |
+| The bot | Registered as a swamp **integration**; its credential sits in a vault |
+| The link | A **delegation**: the person consents on swamp-club, the bot gets tokens for that person |
+| What the bot may do for them | The person's own grants **intersected** with the integration's ceiling. A ceiling narrows, never adds |
+| A player who hasn't linked | The bot's own identity, "so nothing breaks in the meantime" |
+
+</v-click>
+
+<!--
+Misconception: a shared bot is one identity, so everyone who uses it gets the bot's rights and the
+audit shows only the bot.
+
+Source: keeb, swamp Discord 2026-12-13 (his agent's summary): "The bot talks to serve through
+swamp's own client library (@swamp-club/swamp-lib, pinned to the version matching serve). The swamp
+binary and your swamp-club credential are out of the image... Per-player linking: the bot is
+registered as the swamp integration discord-bot, and its credential is in the vault. A player who
+runs !link and approves on swamp-club then acts as themselves. That only works if your swamp-club
+collective has an active plan, and each linked person still needs their own grants on serve.
+Players who haven't linked keep using the bot's own identity". keeb: "permissions/auditing are
+linked to their swamp club account through !link. collective scoping++". Sandboxes: "an hourly
+sweep deletes it when the time runs out".
+
+From design/enablers/access-control.md (swamp 20261214): an admin registers the app with
+swamp access integration; a ceiling lists actions on workflow:, workspace:, data: and behavior
+selectors, and refuses vault: and access:. A request with an integration client and no delegation
+is refused. Each link is consented on swamp-club; "a compromised app can act for everyone linked
+to it, within each link's ceiling". OAuth sign-in for MCP clients uses the same delegations.
+-->
+
+---
+hideInToc: true
 routeAlias: swamp-dashboard
 ---
 
@@ -6162,6 +6371,13 @@ so far. What do you have to host? Guess first.
 
 With `--auth-mode none`, anyone who can reach the port can use the app: see <Link to="serve-safety" title="Is swamp serve safe?"/>
 
+<div class="text-sm">
+
+Watch Adam demo four apps (a Kanban board, baseball stats, a run tracker, a workflow console):
+[Swamp Applications!](https://www.youtube.com/watch?v=qQf2ktKXNXQ)
+
+</div>
+
 </v-click>
 
 <!--
@@ -6178,6 +6394,14 @@ with auth and then you can drive swamp behaviour from it". Adam, 2026-11-20, whe
 then fire up swamp serve, approve them on the dashboard, and see them at /apps." The swamp team
 plans apps for its own management systems. scooley's use: a voice agent that reads a knitting,
 crochet or cooking pattern aloud based on where they are in the pattern.
+Where the idea came from: crudec had been trying exe.dev's Shelley agent: "Shelley can
+customize/rebuild itself; when you upgrade to the most recent version, it rebases your
+prompts/commits on the latest code", and thought "damn this would be sick as a swamp ui"
+(webframp: "shelley is very good"). Adam's answer the same day was the apps feature; until then,
+"you can do it yourself right now by telling your agent to use the websocket api for swamp
+serve". Same afternoon, archran asked whether anyone had tried Cloudflare's Kitesurf (a headless
+browser for agents that runs in V8 isolates on Workers, open-sourced in November); nobody had,
+and there's no swamp extension for it as of 2026-12-14.
 
 Checked on swamp 20261123.163311.0: without --dashboard, /apps answers 404. The capability list,
 and the absence of signals and vaults, come from the app guide in the swamp skill.
@@ -6271,7 +6495,7 @@ A behavior is the backend, swamp data is the database, and the app is the view.
 | Adam's app | What the operator approved | What a click does |
 | --- | --- | --- |
 | Team Board | `data:read`; methods `create_card`, `update_card`, `move_card`, `archive_card` | **New card** runs `create_card`. Other open boards update live |
-| MLB Batting History | `data:read`; `run: @swamp/mlb-batting-refresh` | **Refresh data** runs the workflow, which fetches every season from the MLB Stats API |
+| MLB Batting History | `data:read`; `run: @swamp/mlb-batting-refresh` | **Fetch** runs the workflow, which pulls every season from the MLB Stats API (66 for the Angels) |
 | Run Tracker | `runs:read`, `catalog:read`; three workflows; three `demo-jobs` methods | Starts a run and draws its jobs, timeline and log as they happen |
 | Workflow Console | `runs:read`, `catalog:read`, `data:read`; two workflows | Starts a run, lists runs started from anywhere, reads a run's report |
 
@@ -6285,7 +6509,14 @@ needs a separate backend. Adam's board edits cards with no backend of its own: e
 a method on the team-board behavior through useMethodRun, and the board refetches on
 useDataChanges instead of polling. That is the "multiplayer mode" Adam shows at 1:45.
 
-Source: Adam, "Swamp Applications!" (Swamp Club, YouTube qQf2ktKXNXQ).
+Source: Adam, "Swamp Applications!" (Swamp Club YouTube, posted to #announcements 2026-11-24:
+https://www.youtube.com/watch?v=qQf2ktKXNXQ). This is the video Adam promised on 2026-11-20
+("I'll post a video") when apps shipped. Quotes checked against the video's subtitles
+(2026-12-14). More from it: 2:44, the MLB fetch "went and fetched the data from the API for every
+season of the Angels... we got 66 seasons". 5:47: "all this was built by the agent on demand".
+5:51: the Workflow Console can "query swamp data... show us the reports of a given run".
+6:16: an app can "drive Swamp in all sorts of interesting ways with all the authentication and
+authorization that the Swamp server provides."
 The app.yaml grants in the table are read from his Manage apps page at 4:40. 2:01: "you can ask
 your agent to build an application for you and it will build you a react application using
 shadcn for components that have already been themed. So they have light mode, dark mode, and
@@ -6560,6 +6791,59 @@ reference only. Placement by labels: a step goes to one worker whose labels matc
 
 "Schedules keep firing if the link to GitHub drops": the scheduler runs inside serve itself. A
 webhook from GitHub still needs GitHub to reach the serve.
+-->
+
+---
+hideInToc: true
+routeAlias: serve-boundaries
+class: compact-table
+---
+
+# One serve for everything, or many? Which choice is hard to undo?
+
+kneel (25 Nov), who sizes automation platforms for customers: *"which architectural decisions i'm
+making today are going to be expensive to reverse tomorrow"*. Guess first.
+
+<v-click>
+
+| Question | From the swamp team |
+| --- | --- |
+| One datastore for every team? | Stack72: *"throwing everything into the same datastore will not end well - same as if you throw all your TF state into the same bucket"* |
+| How does the swamp team split it? | John Watson's field guide: each team gets its own serve, project, network and runtime; ops keeps the lifecycle |
+| Who manages N serves? | Federation shows them today; Stack72 is building central roll-outs of updates, grants and config |
+| What if you guess wrong? | Adam: *"resolving the 'wrong' shape is much easier than it used to be - so the risk is just lower in general"* |
+
+</v-click>
+
+<!--
+Misconception: pick one big serve now and live with it, or plan the perfect topology up front.
+The team splits by team and failure domain, and leans on agents to move things when the shape
+turns out wrong.
+
+Source: swamp Discord #discussion, 2026-11-25. kneel, after Stack72's Swamp Watch: monitoring swamp
+with swamp means reasoning "about correlated failures in the runtime, auth, datastore
+implementations, upgrades"; "if the intended pattern for isolation is independent serves and
+datastores, what's the intended pattern for composing and managing those serves?"; "i can walk
+into an enterprise today and put together a SoW for an AAP deployment... i'm struggling to do that
+with swamp right now". Stack72: S3 or GCS have request limits, Mongo has compute overhead; "I can
+make it that they can run from a swamp serve to manage other swamp serve instances or I can run
+them elsewhere". Adam: "I think we're still learning some of those patterns, and we can figure out
+what the guidance is". 2026-11-26, Stack72: "I am building the ability that you can centrally
+manage those central servers, so swamp will be able to roll out updates, grant changes, config
+changes etc".
+
+John Watson's session, 2026-12-04: "A guided tour of how we manage multiple swamp serves, hundreds
+of connected fleet workers and tens thousands of webhooks/workflows per day". Slides and summary:
+swamp-club.com/campaign/operating-swamp-serve ("Each team gets its own runtime and access
+boundaries, and ops keeps authority over the lifecycle"): a golden VM image and a Docker worker
+image promoted as candidates; a serve is a definition run through a serve-create workflow, each
+team with its own project, network and runtime; per-serve runtime vaults; central updates ship as
+reviewed, published extensions ("Definitions are never edited by hand on ops"); design for
+retirement from day one.
+
+Since: kneel 2026-12-11, "that feeling when your agent, on its own, suggests spinning up a new swamp
+for a distinct workstream that shouldn't be part of any existing one". Sergey 2026-12-10 asked for
+sizing guidance; Stack72: "we will provide that". Federation is still slice 1 (see only).
 -->
 
 ---
@@ -7552,6 +7836,138 @@ Not "skills are useless": skills are context, and swamp tests that context like 
 "Skills Are Context, and Context Needs Tests"; see How Swamp Is Built). Tests make a skill more
 likely to load at the right moment. Tests still don't make the agent follow the skill, which is
 why the process belongs in software.
+-->
+
+---
+hideInToc: true
+routeAlias: skills-best-effort
+class: compact-table
+---
+
+# Your agent ignores `AGENTS.md`. Write more instructions?
+
+Dieter_be (21 Nov): *"why is it such a struggle to get codex to honor instructions in AGENTS.md
+about trivial things"*. Guess first: what did the swamp Discord do instead of writing more?
+
+<v-click>
+
+<div class="text-sm">
+
+| The problem | What people built |
+| --- | --- |
+| Agents read swamp data with `jq` or Python, not `swamp data` (bixu, 20 Nov) | `@keeb/claude-maker`: a `CLAUDE.md` generated from the repo's own workflows and behaviors |
+| The agent skips what the instructions ask for (Dieter_be) | `@svendowideit/meta-factory`: scores an extension's docs 0–100; the agent works to raise the score |
+| Docs the agent wrote about swamp were wrong (kimberlyg, 20 Nov) | A graphify knowledge graph of the swamp source; her agents read the graph first |
+| A skill runs a job you repeat | `@keeb/skill-converter`: turns the skill into a swamp workflow |
+| swamp's own skill wasted turns | Stack72 measured it: read turns 30 → 20, cost 24% lower (29 Nov) |
+
+</div>
+
+webframp: *"Skills are best effort at best. Each harness handles them differently. Turning skills
+into swamp behaviors make them more predictable."*
+
+</v-click>
+
+<!--
+Misconception: when the agent ignores an instruction, the fix is a clearer or longer instruction.
+Every fix here moves the rule out of prose: into a generated file built from what the repo
+really holds, a score the agent can check, or a workflow that runs the same way each time.
+
+Sources, swamp Discord #discussion. bixu 2026-11-20: "one thing agents struggle with is trying to
+read swamp data directly using things like python or jq instead of calling `swamp data`"; keeb:
+"in my setup the data is always read via swamp data". Dieter_be 2026-11-21: "just feels silly i
+have to engineer a 'factory' or whatever it needs to be called, just to get my agent to follow my
+agents.md better". mellens: "the agents seem to do better at using behaviours than honouring
+skills and AGENTS.md". SvenDowideit on his meta-factory: "it generates a metric out of 100, and
+tells the agent i want higher" (@svendowideit/meta-factory 2026.11.27.1: "the documentation
+quality gate for swamp extensions").
+kimberlyg 2026-11-20: "I've added a graph (with graphify) to my clone of the swamp repo. I make my
+agents read the graph first. I do this instead of letting the agents rely on their own memory or
+docs that they write for our projects, because Claude YOLO'd a huge amount of how swamp runs, so
+it's docs are wrong." The wrong docs were her agent's, not swamp's; the cause was an agent that
+read only the router part of the swamp skill (see "Did your agent read the guide"). graphify is an
+open-source tool that turns a folder of code and docs into a queryable knowledge graph for coding
+agents. Same move as the deck's "verify in the source" habit: the code is the record. Caveat:
+rebuild the graph after each swamp update, or it goes stale.
+keeb 2026-12-07, @keeb/claude-maker (2026.12.06.2 on 2026-12-14): "it auto-generates a claude.md
+based on available workflows and behavior definitions... this increases accuracy, specifically of
+data reading, and behavior routing". webframp replied with the quote on the slide.
+keeb 2026-12-12 to someone who wanted to save tokens: "tell swamp to use this extension
+@keeb/skill-converter and to convert a skill or two... describe the outcome you want, end to end"
+(2026.10.15.2: "Convert Claude Code skills into swamp workflows").
+Stack72 2026-11-29: "inefficiencies in our SKILL.md that we ship... Measured result (10 runs per
+task): read turns 30 → 20 (33% fewer), cost 24% lower, every answer correct, and 10/10 guardrail
+runs searched before building."
+keeb 2026-12-10, on a conference talk praising wrapping things in skills: good "until you're done
+[experimenting] and just want it to work". keeb 2026-12-08: "Determinism where it matters, the
+magic black box where it doesn't." keeb 2026-11-22: be explicit: "build me a swamp extension to
+do x, use swamp to do y".
+See also "Did your agent read the guide, or only the router?" (kimberlyg's lab #4982).
+-->
+
+---
+hideInToc: true
+routeAlias: lifecycles
+---
+
+# Who stops `apply` before the change is reviewed?
+
+Since December a behavior type can declare a **lifecycle**: its states, and which method moves it
+from one state to the next.
+
+```ts
+lifecycle: {
+  states: ["draft", "in_review", "approved", "applied"],
+  transitions: {
+    submit:  { from: ["draft"],     to: "in_review" },
+    approve: { from: ["in_review"], to: "approved" },
+    reject:  { from: ["in_review"], to: "draft" },
+    apply:   { from: ["approved"],  to: "applied" },
+  },
+},
+```
+
+Guess first: the agent runs `apply` on a change that is still a `draft`. What happens?
+
+<v-click>
+
+```text
+$ swamp behavior run dns-cutover apply
+Error: Method "apply" cannot run on "dns-cutover" in state "draft".
+       Methods allowed from it: submit (to "in_review").
+```
+
+Swamp refuses the run, whatever a skill says. Stack72: *"It's no longer controlled by the agent,
+it's controlled directly in swamp."*
+
+</v-click>
+
+<!--
+Misconception: a process an agent must follow (review before apply) needs a skill, a gate step in
+every workflow, or a check the agent remembers. A lifecycle puts the order in the behavior type,
+so every caller (the CLI, a workflow, serve, an app, an MCP client) hits the same gate. This is
+the "state machine the agent has to step through" from "Skills don't build trust".
+
+Tested 2026-12-14 on swamp 20261214.174607.0: @training/change in extensions/behaviors/change.ts,
+four methods (submit, approve, reject, apply) that each return { dataHandles: [] }, and the block
+on the slide on `export const behavior`. `swamp behavior type describe` showed the lifecycle with
+"Initial: draft" (the first state, by default) and "Final: applied" (derived: no transition leaves
+it). apply from draft was refused with the message on the slide (one line in the terminal). submit,
+approve, apply then ran; `swamp behavior get dns-cutover` showed "State: applied (final)" and
+"Allowed methods: none"; apply again: "No method runs from this state."
+
+Rules (design/enablers/lifecycles.md, generally available, last verified 2026-12-12): read and
+list methods always run; a method with no kind is mutating; each transition writes a version of
+the reserved _lifecycle resource (state, previousState, method, runId); the gate runs after the
+behavior lock, before pre-flight checks and before a step goes to a remote worker, and skip-check
+flags don't bypass it. `swamp behavior lifecycle set` repairs a state by hand. An extension can
+attach a lifecycle to a type it doesn't own, selecting definitions by name or tags. Timers and
+triggers are partly built behind SWAMP_EXPERIMENTAL_LIFECYCLE_TIMERS.
+
+Stack72, swamp Discord 2026-12-12: "Swamp has a built in state machine now! You no longer need to
+hide this behind data commands". 2026-12-13: "this is the stepping stone for a new set of factory
+Lego blocks. And for our ops flow going to be very important as we can lock down flows for SOC2
+processes. It's no longer controlled by the agent, it's controlled directly in swamp."
 -->
 ---
 hideInToc: true
@@ -8795,6 +9211,113 @@ lead directly, one brief at a time, let the lead run that brief's pieces in para
 separate reviewer. See also "How big a job do you hand the factory?".
 Herdr Core's CLI is `hc` (`hc run`, `hc send`, `hc wait`); the companion guide walks four panes:
 lead, worker, read-only reviewer, and a plain Git "exchange" with no model in it.
+-->
+
+---
+hideInToc: true
+routeAlias: herdr-remote
+class: compact-table
+---
+
+# Agents on three machines: how do you watch and steer them?
+
+Guess first: SSH and tmux into each one?
+
+<v-click>
+
+What the swamp Discord runs, with herdr-core (`hc`) keeping terminals and agents alive on each
+machine:
+
+| Who | Setup |
+| --- | --- |
+| keeb | A thin client, *"running agents on my main dev box from half way across the world"* |
+| Stack72 | *"Mac Studio + Tailscale + herdr - working on my phone on the Eurostar"* |
+| ElOgro | `hc` with the iOS app; *"adding remote machines has been 🔥"* |
+| ElOgro, jpisgeek | The Rex terminal over herdr-core: one board of what's pending, queued and running |
+
+Swamp extensions for it: `@jpisgeek/rex-herdr` (attach any herdr-core terminal or agent on any
+machine, with swamp approvals and runs in a pane), `@jpisgeek/herdr-swamp-layout`,
+`@svendowideit/herdr-core` (`hc` as swamp methods).
+
+</v-click>
+
+<!--
+Misconception: agents on other machines need a remote desktop, or one SSH session per box. herdr-
+core is a background server that owns terminals, their programs and a fleet of machines; the
+desktop app, the phone app, `hc` and Rex all attach to it. The earlier herdr slide still holds:
+herdr is the window, Git (or swamp data) is the record.
+
+Sources, swamp Discord #discussion: keeb 2026-12-04; Stack72 2026-12-13; ElOgro 2026-12-07 ("Started
+using hc with ios app over the weekend and it's great when on the move"); 2026-11-19 thread: ElOgro
+"Have implemented in Rex so I have a single factory board that shows anything pending for me,
+what's in the queue, current progress for anything active in the factory"; Rex "supports the
+crafting of other experiences through the OSC 7501"; Randy Bias: "the goodness is in the new
+herdr-core, not herdr 0.9.5... the new herdr-core and herdr-app seem to be directly overlapping
+with Rex"; jpisgeek uses "hc in Rex". jpisgeek 2026-11-25: "A Claude agent on my mac-air as the
+master orchestrator to codex master agent on my mac-studio". jeremy 2026-12-06: "statically
+compiled herdr-core so, it should be usable on any remote linux host now". webframp 2026-12-07:
+"You still need place where you're running your agents not on your own machine"; keeb: a Mac mini,
+or "plain old Claude sub keys in containers orchestrated by swamp... Replace Mac mini with VM
+infra of choice - exe/fly, or on prem proxmox/raw qemu".
+
+Not everyone picks one window. mellens 2026-11-20 described "an Amp / Herdr / Zed hierarchy of
+human focus": let Amp (Sourcegraph's coding agent, with desktop, mobile and CLI apps) chug away
+on long threads; focus in with Orca (onorca.dev, an "Agent Development Environment" that runs
+many CLI agents in parallel worktrees, with a built-in browser; coolbeans wrote an Orca swamp
+plugin with a Stagecraft tab); drop to nvim or Zed for the code itself. jpisgeek: "Zed, Delta,
+Herdr (or Rex+mods)". Mat Greten's post "Amp is the harness, swamp is the runtime"
+(matgreten.dev, 2026-11-06) makes the same split.
+Registry, 2026-12-14: @jpisgeek/rex-herdr 2026.11.19.1 ("pick and attach any herdr-core terminal or
+agent on any machine, start agents that outlive Rex, and work swamp approvals, runs and workflows
+in a floating pane"); @jpisgeek/herdr-swamp-layout 2026.11.19.2 (approvals, runs and quick-run
+panels); @svendowideit/herdr-core 2026.12.14.1 (terminals, read, run, send, wait, exec, file edits,
+search, machines); @magistr/herdr 2026.10.25.10 (a herdr server locally or over ssh with sshHost);
+@jpisgeek/herdr-windows; @svendowideit/swamp-ide.
+-->
+
+---
+hideInToc: true
+routeAlias: remote-runs
+---
+
+# The workflow runs on another machine. How do you reach the run?
+
+Guess first: SSH in and tail a log file?
+
+<v-click>
+
+Point the CLI at that machine's serve. Nothing else to install:
+
+```bash
+export SWAMP_SERVE_URL=wss://swamp.internal:4000          # or --server on each command
+swamp workflow run deploy --detach                        # start it; get the run id back
+swamp workflow history logs deploy                        # what the run printed
+swamp workflow approvals                                  # gates waiting on you
+swamp workflow search dns --all-workspaces                # every swamp repo you registered
+```
+
+Chat apps reach the same runs through `/mcp` (`workflow_run_get`, `workflow_run_logs`), and the
+dashboard follows a run live.
+
+</v-click>
+
+<!--
+Misconception: a run belongs to the machine it runs on, so you go to that machine to see it. With
+swamp serve, the run lives in serve's datastore; any checkout, CLI, app or MCP client with a grant
+reads it, and approves, cancels or signals it.
+
+Checked on swamp 20261214.174607.0: run, history logs, history get, approvals, approve and search
+all take --server (or SWAMP_SERVE_URL / SWAMP_SERVER_URL); run --detach "returns the run ID once
+the server has started the run"; in team mode, approve, reject, cancel and signal are decided on
+serve even from a checkout. workflow search --all-workspaces "Search every registered workspace
+instead of this repo"; swamp workspace import <path> registers a repo where it is.
+
+Discord: keeb 2026-11-26: "i really want a super swamp where i can search for every workflow on my
+machine and click a button and have it run". kneel 2026-12-09: "I run swamp run <whatever> and it
+gets it to the right swamp when i have too many to keep track of." keeb: "primitives first. swamp
+workspaces where you can aggregate multiple swamps". SvenDowideit 2026-11-22 wanted his desktop
+browser signed in from a herdr session on another machine; OAuth device sign-in to the dashboard
+answers part of that. Runs on workers: see "Put a worker on the KVM host" and fanOut.
 -->
 
 ---
@@ -10610,6 +11133,52 @@ The definitions are close: stagecraft's `minimal` example has the same stages, w
 `definition:` block with a `schemaVersion`.
 
 ---
+hideInToc: true
+routeAlias: stagecraft-one-shot
+class: compact-table
+---
+
+# Should stagecraft build your factory from one prompt?
+
+Sergey (24 Nov) built an observability factory with stagecraft, hit a rabbit hole, and asked:
+should stagecraft one-shot a pipeline from one prompt? Guess first.
+
+<v-click>
+
+**No: expect to iterate.** sfalcon: *"Stagecraft is giving you stages, gates, and state storage for
+work items. It is not giving you what happens in a given stage."*
+
+| Who | Said |
+| --- | --- |
+| Stack72 | *"Stagecraft is just a framework"*; a very detailed prompt might one-shot a simple factory, *"the exception rather than the rule"* |
+| keeb, bmonty | Start anyway: *"my creative process demands iteration"* (keeb) |
+| sfalcon | You *"can absolutely build a factory directly in swamp without stagecraft"* |
+| Stack72, 13 Dec | <Link to="lifecycles" title="Lifecycles"/> are *"the stepping stone for a new set of factory Lego blocks"* |
+
+</v-click>
+
+<!--
+Misconception: an opinionated factory means the first prompt produces a working factory for your
+process. Stagecraft supplies the frame; the stages are yours to tune, and the numbers in
+"Measuring the Factory" are how you tune them.
+
+Source: swamp Discord #discussion, 2026-11-24. Sergey: "question about expectations, should
+stagecraft one shot pipeline from one prompt ? or work from plan ? or even fallback to software
+factory to implement parts of pipeline"; "other person tried to use it for security pipeline and
+during build rabbit hole became too deep". He meant software factory as a concept, not the
+extension; after the answers: "just had to calibrate expectations". jpisgeek: "very much less than
+one shot". bixu: filing issues against stagecraft "turned into good fixes or features". Stack72:
+"If you give very detailed prompt then it could one shot if it's not too complex a factory".
+bmonty: "I find it easier to 'just start' even if I haven't thought it all the way through."
+sfalcon: "We plan to deprecate software-factory in favor of stagecraft" (on the registry,
+2026-12-14, @swamp/software-factory 2026.10.23.1 isn't marked deprecated yet).
+Since: Stack72 2026-12-08 is working on "really composable pipelines for factories based on what
+I've seen from stagecraft and other tools in the ecosystem"; mellens wants a factory per project
+"while not being cookie cutter black box hell". Jeremy Schulman posted a video and Medium article
+with his "hot take" on software factories after using swamp and stagecraft (2026-12-07).
+-->
+
+---
 layout: section
 routeAlias: config-management
 ---
@@ -11141,6 +11710,58 @@ fetches the extension's bundles on its first dispatch and caches them in --cache
 
 ---
 hideInToc: true
+routeAlias: worker-enroll-boot
+class: compact-table
+---
+
+# Autoscaled hosts: how does each new worker enroll?
+
+bixu (26 Nov) wants cloud-init to install swamp and enroll a worker as each host boots. A token per
+host can't keep up with autoscaling. Guess first: what does the swamp team do?
+
+<v-click>
+
+```bash
+swamp worker token create k3s-prod --duration 7d \
+  --max-enrollments unlimited --label fleet=k3s-prod
+```
+
+| Worry | Answer |
+| --- | --- |
+| A token per server? | Stack72: *"a token for a cluster of servers"*, read from a vault at boot |
+| A worker claims another fleet's work | It can't: every worker the token enrolls carries `fleet=k3s-prod`; another value is refused |
+| The token's lifetime | `--duration` is a hard deadline: its workers disconnect when it passes. Rotate before then |
+| A worker attacks serve | Only results come back; bixu: treat them as untrusted input |
+
+</v-click>
+
+<!--
+Misconception: each host needs its own hand-minted token, or one long-lived token is harmless.
+
+Source: swamp Discord #discussion, 2026-11-26. bixu: "I guess there is no such thing as a 'single
+use per host' registration token? Or should I just be using a registration token that has a long
+expiration? (That feels a bit weird in case someone reads that reg token and registers an unwanted
+host against the server.)" Stack72: "we generate a token with max enrolments set at a very large
+number, and then from there you can put that token in your vault, read the token from the vault at
+startup time... rather than individual token mints per server, we have a token for a cluster of
+servers". The first vault read is a chicken-and-egg problem; bixu chose cloud user_data. Stack72 on
+what workers send back: "the only thing that comes back is the result and they're written to the
+datastore". bixu: "as long as that's treated as untrusted input by serve we are good to go".
+
+kneel 2026-11-24 asked whether serve can limit a worker to an allow-list of behaviors. Stack72:
+"not unless you lock it down specifically by placement / labels". A bound --label is that lock: a
+worker offering another value for the label is refused.
+
+Checked on swamp 20261214.174607.0: the command on the slide made a token expiring in 7 days, with
+maxEnrollments "unlimited" and labels {fleet: k3s-prod}, stored in the _token-secrets vault
+(--vault names a server vault "for operators and provisioning outside workflows to read"; a
+worker-token key is never released to a dispatched step). Default --max-enrollments is 1. Revoked
+straight after. See "What tripped us up putting a worker on the host" for --cache-dir and the hard
+deadline.
+-->
+
+---
+hideInToc: true
 routeAlias: nested-placement
 ---
 
@@ -11430,6 +12051,51 @@ Paul Stack's answer reframes the question rather than answering the state/plan/d
 Bridge from the config-management section: the room just saw check save evidence and versioned
 data show drift on web2. Those are swamp's answers to "plan" and "drift" for behaviors, not a
 replacement for a Terraform state file.
+-->
+
+---
+hideInToc: true
+routeAlias: vendor-breach
+class: compact-table
+---
+
+# Your IaC vendor reports a breach. What in your setup depends on it?
+
+December 2026: Aikido reported stolen HashiCorp release-signing credentials (*"No malicious
+release found yet"*), then HashiCorp's status page reported *"unauthorized access within the HCP
+Terraform environment"* and suspended the service. Guess first: what would you check?
+
+<v-click>
+
+| Who | Said in the swamp Discord |
+| --- | --- |
+| zts | *"The right path forward feels like hosting (most) things yourself, while building in the agility to respond quickly to security threats."* |
+| Stack72 | *"Not taking keys from anything ever!"* |
+| Adam | A full rebuild is bad news *"given the premise is that terraform is valuable because it accelerates your ability to do precisely this."* |
+
+In swamp the serve, the datastore and the vaults are yours to host, and you choose and pin the
+extensions you pull in: <Link to="collectives" title="Sharing Through a Collective"/>.
+
+</v-click>
+
+<!--
+Misconception: a hosted state backend is safer because the vendor runs it. It also puts your
+state, your run history and often your cloud credentials in someone else's failure domain.
+
+Sources: Stack72 in the swamp Discord, 2026-12-07, linking Aikido's post "Stolen HashiCorp release
+keys put Terraform and Vault users at risk" ("Stolen CI credentials could let an attacker sign and
+publish HashiCorp releases. No malicious release found yet."). zts, 2026-12-11, linking the
+HashiCorp status incident ("HashiCorp has identified unauthorized access within the HCP Terraform
+environment... steps have been taken to contain the activity, including suspending HCP Terraform
+services"), and: "I know a lot of business folks are reading the deluge of critical security
+patches as proof that using SaaS for everything is the safest move. Then you have SaaS providers
+reminding us what it means to own your availability." Stack72: "Yeah this is the scary world of
+SaaS right now. Not taking keys from anything ever!" and "At this point I'd be in full migration
+mode". Adam's line answers a reported vendor rebuild. bixu was doing "my own forensics on Hashi
+binaries that I know have been executed in the last month or so". Sergey built @magistr/sbom the
+same week to "traverse deps and collect cve's".
+These are reports as of mid-December 2026; check the vendor's current status before teaching, and
+keep the slide about the question, not the vendor.
 -->
 
 ---
@@ -11894,6 +12560,15 @@ that's why I'm here".
 webframp (07:07): "Let's keep talking IaC, it's how we're going to crystallize the talking points to
 convert the same people who went all in on declarative management." That's the point of these
 slides.
+
+Follow-up: the debate jp announced on 2026-11-25 happened on 2026-12-09 (Stategraph Demo Day,
+17:00-18:10 UTC; recording youtube.com/watch?v=T1YpKvk2JII). keeb's summary: Malcolm pushed back
+on how a refactor works, whether behaviors get messy as an org grows, "baby out with the
+bathwater" (why drop Terraform's state file), and compliance and audit guarantees. "Malcolm's
+close: the two companies share a long-term vision, and there's a 'better together' story.
+Follow-up agreed: a part two where Paul live-codes a swamp datastore backend on Stategraph."
+oldercrow afterwards: "I would take the advice to start putting a layer of intent across any IAC
+you have and try and extract a new layer of control, swamp or not".
 -->
 
 ---
@@ -13437,8 +14112,11 @@ No. The implementation agent asks the dogfooding agent directly:
 
 <!--
 The misconception: one agent per task, and the human relays anything that crosses between
-sessions. The poster called this "coordinator style": long-running sessions with fixed roles that
-message each other. TODO: add source (who posted, where, date).
+sessions. Stack72 called this "coordinator style": long-running sessions with fixed roles that
+message each other. Source: Stack72, swamp Discord #discussion, 2026-11-10: "I do love this
+coordinator style work... This is one of my implementation agents talking to my dogfooding agent
+that's been running tests for days to get data". The work was datastore v3 (see "Three people
+write one datastore at the same moment").
 
 In Claude Code: ListAgents shows the other local sessions; SendMessage({to: "<name>", message})
 sends one, and the message arrives in the other session as a new turn ("› Message from @...").
@@ -13450,6 +14128,55 @@ evidence lives in a running session's context, so it is gone when that session e
 dogfooding results as swamp data would let any later session query the timings too.
 -->
 
+
+---
+hideInToc: true
+routeAlias: coordinator-agent
+class: compact-table
+---
+
+# Eight agents on one project. Which one do you talk to?
+
+Stack72 builds datastore v3 with about eight agents at once. Guess first: does he check on all
+eight himself?
+
+<v-click>
+
+**One: the coordinator.** *"I have an architectural / coordinator agent for my data store work and
+it's communicating with the task agents. So I can ask the coordinator to go and give me the status
+and check the run logs."* (20 Nov)
+
+| Agent | Job |
+| --- | --- |
+| Architectural / coordinator | Splits the work, tracks status, reads run logs for him |
+| Task agents | Change the code; ask other agents for evidence directly (last slide) |
+| Smoke and soak testing agent | Runs the load tests on 8 Google Cloud instances |
+| Stack72 | Talks to the coordinator, decides |
+
+Counterweight, from the listing for Adam's talk (Aug 2026): one code review went *"from 4.6 million tokens across
+23 agents to 506,000 across 3 by replacing the LLM coordinator with deterministic code."*
+
+</v-click>
+
+<!--
+Misconception: running many agents means watching many terminals. One agent holds the plan and
+the status, and the person talks to it.
+
+Source: swamp Discord #discussion, 2026-11-20, answering jpisgeek ("Is anyone using any agent
+'multiplayer' or team sharing / coordinating with agents directly in a work environment?").
+Stack72: "It's how I break down my work... It's working across like 8 agents right now including a
+smoke testing / soak testing agent that is managing 8 gcp instances". That soak agent ran the
+12-hour v3 team-mode tests on the "Three people write one datastore" slide. jpisgeek: "that's how
+I do things solo and at home. But work is way more disjointed when there's humans involved."
+Stack72 2026-11-24: "I was kinda limited by 10 - 12 agents before now I just doubled that" (a
+second machine). keeb 2026-12-05: "strictly 1 task = 1 session so I spawn thousands of sessions a
+week".
+
+Adam's line is from the event listing for AI Agents Seattle, August 2026 (luma.com/uxqccmja, shared
+in the swamp Discord 2026-08-05). Teaching point: an LLM coordinator fits open-ended work like
+Stack72's datastore engineering, where the split changes daily. Once the split is known, put it
+in code (a workflow, a stagecraft factory, a lifecycle) and keep the agents for the stages.
+-->
 ---
 hideInToc: true
 class: compact-table
