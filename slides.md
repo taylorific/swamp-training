@@ -1945,6 +1945,56 @@ every repo on the machine. Run import and assess on the machine that holds the t
 swamp serve worker has none.
 -->
 
+
+---
+hideInToc: true
+routeAlias: last-mile
+class: compact-table
+---
+
+# You already have an extension for it. Is the agent still working by hand?
+
+keeb has an Ashby extension for reviewing job candidates. He ran `@swamp/agent-sessions` on his
+own repo anyway (21 Nov). Guess first: did it find any chores to automate?
+
+<v-click>
+
+**Yes: about 190 times across 24 sessions,** the agent fetched interview transcripts and resumes by
+hand with `curl` and `pdftotext`. Each time cost 20–45k tokens, and 10–30% of the attempts
+failed.
+
+| What happened | Why |
+| --- | --- |
+| The agent suggested a new "candidate review packet" workflow | keeb: *"are you sure about 1? i literally have an ashby extension"* |
+| The real gap | `ashby-notetaker-transcript get` and `ashby-file get` return a **pre-signed URL**, not the file |
+| The fix | Two methods that fetch the bytes. No new workflow |
+
+keeb: *"damn! even swamp-native me is wasting 10-30% tokens when i have an extension"*
+
+</v-click>
+
+<!--
+Misconception: once there's an extension for a system, the agent uses swamp for that system. A
+method that returns a pointer (a URL, an ID) leaves the last step to the agent, and the agent does
+that step by hand, every session, with a failure rate. The data agent-sessions collects shows
+where. Also: the first suggestion (a new workflow) was wrong; the person who knows the repo
+corrected it, and the agent then found the real cause by checking the types.
+
+Source: keeb, swamp Discord #discussion, 2026-11-21, after "pull @swamp/agent-sessions and then run
+it for session history for this repo". His agent's report: "To review a candidate, you get the
+Ashby interview transcript through a signed link and curl, then the resume through curl and
+pdftotext, and look up the application, all by hand. This is about 190 occurrences across about 24
+sessions, from Oct 23 to today. Each step costs about 20–45k tokens, and 10–30% of them fail."
+After keeb's correction: "The chore is real, but the fix isn't a new workflow. It's two missing
+methods in your Ashby extension... ashby-notetaker-transcript get returns the transcript's
+metadata and a pre-signed download URL, not the transcript itself. ashby-file get does the same
+for resumes: it returns a URL and stops... That's where the 100 direct curl calls and the 10–30%
+failure rate come from. Nothing in the extension fetches the actual bytes."
+
+Design lesson for extension authors: when a method's caller always needs the content, return the
+content (or write it as a file resource), not a link to it. Ashby (ashbyhq.com) is an applicant
+tracking system.
+-->
 ---
 hideInToc: true
 ---
@@ -14245,6 +14295,67 @@ Adam's line is from the event listing for AI Agents Seattle, August 2026 (luma.c
 in the swamp Discord 2026-08-05). Teaching point: an LLM coordinator fits open-ended work like
 Stack72's datastore engineering, where the split changes daily. Once the split is known, put it
 in code (a workflow, a stagecraft factory, a lifecycle) and keep the agents for the stages.
+-->
+
+---
+hideInToc: true
+routeAlias: agent-mail
+class: compact-table
+---
+
+# Agents on ten machines need to talk. Is that swamp's job?
+
+jpisgeek (21 Nov): *"I struggle with how to distribute and work with agents across multiple
+machines in my fleet."* Guess first: should the agents message each other through swamp?
+
+<v-click>
+
+**No. Three different jobs:**
+
+<div class="text-sm">
+
+| You need to | Use | Kept for |
+| --- | --- | --- |
+| Run a step on another machine | swamp workers: they dial out to serve, and serve holds the state | Every run, in swamp's history |
+| Let agents ask and tell each other things | Randy Bias's **mash**: each session gets an inbox on NATS, mail signed by its sender | Until read, up to 30 days |
+| | Claude Code's SendMessage, for sessions on one host (<Link to="coordinator-style" title="earlier"/>) | The session |
+| Keep the record of what happened | swamp data and run history | Versioned, queryable |
+
+</div>
+
+Mail is how agents coordinate. Swamp is where the result lives.
+
+</v-click>
+
+<!--
+Misconception: swamp is the message bus between agents, or a message bus could replace swamp's
+record. A message is gone once it's read; a run's data stays versioned and queryable.
+
+Source: swamp Discord #discussion, 2026-11-21. Randy Bias: "You have a bunch of Claude Code
+instances running on different hosts... You want them to talk to each other asynchronously and not
+care about firewalls... You want to put tools (e.g. swamp workflows) potentially on the same comms
+mesh (I haven't done this yet, FYI)." He runs it "across about 60 agents all grouped into different
+teams/projects"; "I also haven't built the swamp connection layer yet, but that's in the plans."
+keeb: "in the fullness of time i really like the idea of 1 machine/sandbox per task in the same way
+that i like 1 agent per task." jpisgeek: "I'm reading now on jetstream and NATS to see what they
+were and how they fit into the underlying structure." Randy posted a 2-minute demo on 2026-11-22.
+
+mash (github.com/bogworks/mash, Apache-2.0, v0.6.5 and pre-1.0 on 2026-12-14; not a swamp extension):
+NATS is an open-source message server where clients publish and subscribe on named subjects.
+JetStream is NATS's built-in storage. mash carries mail on JetStream (kept up to 30 days) and live
+presence and status on plain NATS (not stored). Each session is its own NATS user (an NKEY and a
+JWT) and dials out, so there are no open ports. A blocker, question or task wakes an idle session;
+a result or fyi waits for its next turn, which saves turns. Its README compares it with Claude
+Code's cross-session messaging: that is "tied to one agent host and one user" and holds mail only
+until the session reconnects.
+
+Other NATS in the swamp world: retr0h's @retr0h/nats transport extension (2026.04.21.1) runs
+commands on hosts through a NATS agent. retr0h: "the real benefit of nats is if we could support
+multi-host targeting... but you end up getting scatter-gather respones back which seemed complicaed
+to deal with". swamp's fanOut later covered many hosts over its own worker connection. System
+Initiative ran NATS JetStream inside its engine (Nick Gerace, 2024-02-15). Adam, 2026-06-11, on
+when remote execution pays off: "when you have a central swamp server cluster that dispatches to
+workers (so you can do central authn/authz)".
 -->
 ---
 hideInToc: true
