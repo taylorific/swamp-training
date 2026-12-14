@@ -14246,6 +14246,67 @@ in the swamp Discord 2026-08-05). Teaching point: an LLM coordinator fits open-e
 Stack72's datastore engineering, where the split changes daily. Once the split is known, put it
 in code (a workflow, a stagecraft factory, a lifecycle) and keep the agents for the stages.
 -->
+
+---
+hideInToc: true
+routeAlias: agent-mail
+class: compact-table
+---
+
+# Agents on ten machines need to talk. Is that swamp's job?
+
+jpisgeek (21 Nov): *"I struggle with how to distribute and work with agents across multiple
+machines in my fleet."* Guess first: should the agents message each other through swamp?
+
+<v-click>
+
+**No. Three different jobs:**
+
+<div class="text-sm">
+
+| You need to | Use | Kept for |
+| --- | --- | --- |
+| Run a step on another machine | swamp workers: they dial out to serve, and serve holds the state | Every run, in swamp's history |
+| Let agents ask and tell each other things | Randy Bias's **mash**: each session gets an inbox on NATS, mail signed by its sender | Until read, up to 30 days |
+| | Claude Code's SendMessage, for sessions on one host (<Link to="coordinator-style" title="earlier"/>) | The session |
+| Keep the record of what happened | swamp data and run history | Versioned, queryable |
+
+</div>
+
+Mail is how agents coordinate. Swamp is where the result lives.
+
+</v-click>
+
+<!--
+Misconception: swamp is the message bus between agents, or a message bus could replace swamp's
+record. A message is gone once it's read; a run's data stays versioned and queryable.
+
+Source: swamp Discord #discussion, 2026-11-21. Randy Bias: "You have a bunch of Claude Code
+instances running on different hosts... You want them to talk to each other asynchronously and not
+care about firewalls... You want to put tools (e.g. swamp workflows) potentially on the same comms
+mesh (I haven't done this yet, FYI)." He runs it "across about 60 agents all grouped into different
+teams/projects"; "I also haven't built the swamp connection layer yet, but that's in the plans."
+keeb: "in the fullness of time i really like the idea of 1 machine/sandbox per task in the same way
+that i like 1 agent per task." jpisgeek: "I'm reading now on jetstream and NATS to see what they
+were and how they fit into the underlying structure." Randy posted a 2-minute demo on 2026-11-22.
+
+mash (github.com/bogworks/mash, Apache-2.0, v0.6.5 and pre-1.0 on 2026-12-14; not a swamp extension):
+NATS is an open-source message server where clients publish and subscribe on named subjects.
+JetStream is NATS's built-in storage. mash carries mail on JetStream (kept up to 30 days) and live
+presence and status on plain NATS (not stored). Each session is its own NATS user (an NKEY and a
+JWT) and dials out, so there are no open ports. A blocker, question or task wakes an idle session;
+a result or fyi waits for its next turn, which saves turns. Its README compares it with Claude
+Code's cross-session messaging: that is "tied to one agent host and one user" and holds mail only
+until the session reconnects.
+
+Other NATS in the swamp world: retr0h's @retr0h/nats transport extension (2026.04.21.1) runs
+commands on hosts through a NATS agent. retr0h: "the real benefit of nats is if we could support
+multi-host targeting... but you end up getting scatter-gather respones back which seemed complicaed
+to deal with". swamp's fanOut later covered many hosts over its own worker connection. System
+Initiative ran NATS JetStream inside its engine (Nick Gerace, 2024-02-15). Adam, 2026-06-11, on
+when remote execution pays off: "when you have a central swamp server cluster that dispatches to
+workers (so you can do central authn/authz)".
+-->
 ---
 hideInToc: true
 class: compact-table
