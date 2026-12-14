@@ -1945,6 +1945,56 @@ every repo on the machine. Run import and assess on the machine that holds the t
 swamp serve worker has none.
 -->
 
+
+---
+hideInToc: true
+routeAlias: last-mile
+class: compact-table
+---
+
+# You already have an extension for it. Is the agent still working by hand?
+
+keeb has an Ashby extension for reviewing job candidates. He ran `@swamp/agent-sessions` on his
+own repo anyway (21 Nov). Guess first: did it find any chores to automate?
+
+<v-click>
+
+**Yes: about 190 times across 24 sessions,** the agent fetched interview transcripts and resumes by
+hand with `curl` and `pdftotext`. Each time cost 20–45k tokens, and 10–30% of the attempts
+failed.
+
+| What happened | Why |
+| --- | --- |
+| The agent suggested a new "candidate review packet" workflow | keeb: *"are you sure about 1? i literally have an ashby extension"* |
+| The real gap | `ashby-notetaker-transcript get` and `ashby-file get` return a **pre-signed URL**, not the file |
+| The fix | Two methods that fetch the bytes. No new workflow |
+
+keeb: *"damn! even swamp-native me is wasting 10-30% tokens when i have an extension"*
+
+</v-click>
+
+<!--
+Misconception: once there's an extension for a system, the agent uses swamp for that system. A
+method that returns a pointer (a URL, an ID) leaves the last step to the agent, and the agent does
+that step by hand, every session, with a failure rate. The data agent-sessions collects shows
+where. Also: the first suggestion (a new workflow) was wrong; the person who knows the repo
+corrected it, and the agent then found the real cause by checking the types.
+
+Source: keeb, swamp Discord #discussion, 2026-11-21, after "pull @swamp/agent-sessions and then run
+it for session history for this repo". His agent's report: "To review a candidate, you get the
+Ashby interview transcript through a signed link and curl, then the resume through curl and
+pdftotext, and look up the application, all by hand. This is about 190 occurrences across about 24
+sessions, from Oct 23 to today. Each step costs about 20–45k tokens, and 10–30% of them fail."
+After keeb's correction: "The chore is real, but the fix isn't a new workflow. It's two missing
+methods in your Ashby extension... ashby-notetaker-transcript get returns the transcript's
+metadata and a pre-signed download URL, not the transcript itself. ashby-file get does the same
+for resumes: it returns a URL and stops... That's where the 100 direct curl calls and the 10–30%
+failure rate come from. Nothing in the extension fetches the actual bytes."
+
+Design lesson for extension authors: when a method's caller always needs the content, return the
+content (or write it as a file resource), not a link to it. Ashby (ashbyhq.com) is an applicant
+tracking system.
+-->
 ---
 hideInToc: true
 ---
