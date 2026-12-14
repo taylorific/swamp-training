@@ -8994,6 +8994,106 @@ per-stage durations, loop exhaustion, human touches and approval waits from the 
 
 ---
 hideInToc: true
+routeAlias: stagecraft-insights
+---
+
+# Which stage burns the most tokens?
+
+`summary` covers one work item. bmonty charted all 68 in a stagecraft factory, `familychat`. Plan
+review, implement or code review: which stage spends the most tokens?
+
+<v-click>
+
+<img src="/images/bmonty-stagecraft-insights-2026-11.png" class="h-[290px] mx-auto" alt="Stagecraft Insights dashboard for the familychat factory: 61 finished items, 102 send-backs, plan review 41% of tokens" />
+
+<div class="text-sm text-center">
+
+**Plan review: 41% of tokens**, more than implement (37%). Implement takes the most time (55%).<br>
+bmonty's Stagecraft Insights, an extension in progress, on the Swamp Club Discord, 14 November 2026
+
+</div>
+
+</v-click>
+
+<!--
+Misconception: writing the code is where a factory spends its effort. In this factory,
+implementation takes the most time but reviewing the plan takes the most tokens.
+
+Ask the room first: three stages, which one spends the most tokens? Most people say implement.
+
+What the dashboard reads (Overview tab, generated 11/14/2026 4:18 PM): 61 finished of 68
+(7 abandoned, 0 open); median active time 28m per item (p90 53m, 32h59m total); median 390K tokens
+per item (p90 747K, 27.57M total); 102 send-backs (1.38 per item, on 48 items); plan-review first
+pass 31% (median 2 rounds, max 6); code-review first pass 93% (median 1 round, max 2); 12
+cycle-limit overrides on 7 items; abandoned spend 8% (2.43M tokens on the 7 abandoned items);
+codebase grew from 12,531 to 57,025 lines (4.6x).
+Time by stage: implement 55% (median 11m), plan-review 22% (8m), code-review 13% (4m), verify 6%
+(3m), plan 2% (37s), merge 2% (46s). Tokens by stage, measured dispatches only: plan-review 41%
+(median 150K), implement 37% (145K), code-review 22% (98K).
+The other tabs are Reviews, Trends and Items; "Assessment history" charts median active time
+across analyze runs v1 to v5 (flat at about 28m).
+
+Source: swamp Discord #discussion, 2026-11-14, bmonty: "Been working on an extension to pull
+insights from stagecraft factories. Any existing extensions out there that do this I should take a
+look at?" keeb: "that's very cool! you can ask your agent that question and it can search the
+extension registry". On 2026-12-14 the registry had no stagecraft insights extension and nothing
+under @bmonty for it. The nearest are for @swamp/software-factory: @mgreten/software-factory-flow-
+metrics, @mgreten/software-factory-run-audit and @mgreten/factory-watcher. The swamp team shows
+its own factory's numbers at https://swamp-club.com/lab/insights (log in first; keeb, 2026-08-11).
+-->
+
+---
+hideInToc: true
+routeAlias: plans-or-code
+class: compact-table
+---
+
+# Plans or code: which does the agent get wrong more often?
+
+John Watson's factory answered "code", by a wide margin. Does bmonty's stagecraft factory agree?
+
+<v-click>
+
+| | Watson's factory (12,000 reviews) | bmonty's `familychat` (68 items) |
+| --- | --- | --- |
+| Where the reviews land | **81%** of review rounds were on code | **97 of 102** send-backs were plan review → plan |
+| First-pass rate | 65% of issues merge-ready after one round | Plan review **31%**, code review **93%** |
+| Rounds past the limit | The elbow at round 4: set `maxCycles` there | **12** cycle-limit overrides, on 7 items |
+
+</v-click>
+
+<v-click>
+
+**No.** In bmonty's factory the rework happens at the plan: a plan round (plan, then plan review)
+takes a median of about 9 minutes, and an implement round with its code review about 15. The code
+then passes review almost first time. Neither factory's numbers transfer: measure your own factory
+before you tune the review briefs or `maxCycles`.
+
+</v-click>
+
+<!--
+Misconception: the learnings from one factory's data are laws. Watson's learning 6 ("Agents get
+code wrong far more than plans") came from his factory's reviewers and briefs; bmonty's plan review
+is far stricter than his code review, so the plan absorbs the rework.
+
+Watson's 81% counts review rounds; bmonty's 97 of 102 counts send-backs (an exit back to an
+earlier stage). They're different measures; the point is the direction, not the ratio.
+Send-backs by path: plan-review -> plan 97 (rework), code-review -> implement 4 (rework),
+verify -> implement 1 (failed). 102 total: review 101, check 1, manual 0.
+
+Round costs from the medians: plan 37s + plan-review 8m, about 9m and 150K tokens; implement 11m +
+code-review 4m, about 15m and 243K tokens.
+
+My reading, not bmonty's words: a strict plan review is the cheaper place to fail. The dashboard
+doesn't say whether the 12 cycle-limit overrides were all at plan review; with a plan-review max of
+6 rounds against a median of 2, they likely were. Ask bmonty before presenting that as fact.
+
+Abandoned spend (8%, 2.43M tokens on 7 items) is the cost of work the factory started and dropped:
+the number to watch alongside first-pass rates.
+-->
+
+---
+hideInToc: true
 routeAlias: tenth-pr
 ---
 
@@ -9896,7 +9996,7 @@ hideInToc: true
 | **Seeing it** | `describe` (Mermaid), `status` records | The studio: design, board, timeline |
 | **Tickets** | Bring your own, via a `method` stage | Built-in tracker or Linear |
 | **Testing it** | `validate` lints the definition | `validate` lints and replays scenarios |
-| **Metrics** | Run data, plus community tools | `summary`: visits, waits, tokens |
+| **Metrics** | Run data, plus community tools | `summary` per item; factory-wide dashboards are community-built |
 
 Shared: stages, gates, findings, human stops, a journal, all stored as versioned swamp data.
 
