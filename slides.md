@@ -1782,12 +1782,12 @@ routeAlias: reverse-the-loop
 
 # Who runs the outer loop?
 
-<div class="grid grid-cols-2 gap-8">
+<div class="grid grid-cols-[2fr_3fr] gap-6">
 <div>
 
 **Without swamp:** the LLM is the loop
 
-```mermaid {scale: 0.65}
+```mermaid {scale: 0.6}
 flowchart LR
     L1["<i>LLM</i><br/>runs every step"] -->|"re-derives"| S1["step 1, step 2, …<br/>every run"]
     S1 --> L1
@@ -1798,9 +1798,9 @@ flowchart LR
 
 **With swamp:** the loop calls the LLM
 
-```mermaid {scale: 0.65}
+```mermaid {scale: 0.6}
 flowchart LR
-    L2["<i>LLM</i><br/>asks for<br/>the outcome"] --> W["<i>Workflow</i><br/>deterministic<br/>loop"]
+    L2["<i>LLM</i><br/>at build time"] -->|"writes once"| W["<i>Workflow</i><br/>every run"]
     W -->|"typed in"| J["<i>Model call</i><br/>Jev, or another<br/>decisions API"]
     J -->|"typed out"| W
 ```
@@ -1808,8 +1808,8 @@ flowchart LR
 </div>
 </div>
 
-Adam calls it **reversing the loop**: the loop calls out to intelligence only where it needs
-judgment. The decision's inputs and outputs are typed, so the model behind it is swappable: to try
+**Use the LLM to write the automation, not to be the automation.** Adam calls the change
+**reversing the loop**: the workflow calls out to intelligence only where a step needs judgment. The decision's inputs and outputs are typed, so the model behind it is swappable: to try
 OpenAI's or Cloudflare's decisions API instead of Jev, make the provider an input of that one behavior.
 
 <div class="text-xs opacity-70 mt-1">
@@ -1819,7 +1819,9 @@ Source: Adam Jacob on Syntax, [WTF is a Software Factory?](https://www.youtube.c
 </div>
 
 <!--
-This is the same split as the two slides before it, drawn as control flow. It's also the shape of
+This is the same split as the two slides before it, drawn as control flow. Point at "writes once":
+the big LLM cost is paid while building, and each run after that pays only for the small model call,
+if the workflow has one. The LLM comes back when the workflow needs to change. It's also the shape of
 John Watson's alert triage later in the course: a workflow that calls a cheap screen, then Claude
 only when needed.
 -->
@@ -5029,6 +5031,60 @@ CEL can compare and combine values, but can't run commands, read files or loop: 
 
 ---
 hideInToc: true
+routeAlias: missing-data
+class: compact-table
+---
+
+# What if `data.latest(...)` finds no data?
+
+A step prints the size `swamp-image` saved **last time**. On the first run ever, what happens?
+
+```yaml
+run: 'echo last size: ${{ data.latest("swamp-image", "report").attributes.sizeBytes }}'
+```
+
+<v-click>
+
+The step fails. `data.latest(...)` returns `null`, and `null` has no `.attributes`:
+
+```text
+No such key: attributes
+data.latest("swamp-image", "report") found no data record — check the model and data names, …
+```
+
+If data may not exist yet: `data.latest(…).?attributes.?sizeBytes.orValue(0)`
+
+</v-click>
+
+<v-click>
+
+| What the step reads | Plain `.` | `.?` with `.orValue(0)` |
+| --- | --- | --- |
+| First run, no data yet | Run fails | `last size: 0` |
+| Data exists | `last size: 3207` | `last size: 3207` |
+| Typo: `"swamp-imgae"` | Run fails, names the typo | **`last size: 0`, run is green** |
+
+**Rule:** use `.?` only when missing data is normal. Everywhere else, let the plain `.` fail.
+
+</v-click>
+
+<!--
+Misconception: the safe-looking form is always the better form. A default hides a misspelled
+behavior or field name, and `swamp workflow validate` passes the typo too.
+
+Tested 2026-12-15 with swamp 20261214.174607.0: a command/shell step reading the last report, then
+a step running swamp-image check. Plain failed on the first run; the default printed 0, then 3207
+on the next run. "swamp-imgae" with the default printed 0 and the workflow succeeded, and so did a
+misspelled field (sizeByte). The error text is cut short: the rest is "or use .?attributes if the
+record may not exist yet."
+
+Source: design/enablers/expressions.md, "Null-safe Optional Access": use .? for "a prior cycle's
+output on the first cycle of a rework loop", and plain . "when the data must exist and a missing
+result is a bug that should fail loudly". Same shape as "Can a method succeed and still be wrong?"
+-->
+
+---
+hideInToc: true
 routeAlias: assert-steps
 ---
 
@@ -5131,6 +5187,61 @@ exists; swamp writes the definition for you.
 
 `modelIdOrName` and `modelType` can't both appear in one step. Inside a `forEach`, a templated
 `modelName` (`checker-${{ self.file }}`) gives one virtual behavior per item.
+-->
+
+---
+hideInToc: true
+routeAlias: run-model
+class: compact-table
+---
+
+# Can one behavior call another without a workflow?
+
+A `picture-audit` behavior wants `swamp-image`'s report in the middle of its own method.
+
+<v-click>
+
+Yes. Inside a method, `context.runModel()` runs another behavior's method and hands back the result:
+
+```ts
+const result = await context.runModel({ definition: "swamp-image", method: "check" });
+if (!result.ok) throw new Error(result.error.message);   // a failed call doesn't throw
+
+const { bigEnough } = result.resources[0].attributes;
+```
+
+</v-click>
+
+<v-click>
+
+| | Two workflow steps | `context.runModel()` |
+| --- | --- | --- |
+| The called method fails | The step fails | `ok: false`; the calling method decides |
+| `report` records its workflow and step | Yes | **No**, both are blank |
+| On a remote worker | Runs | Refused |
+
+`runModel` also stops at 10 calls deep and 100 calls per run, and refuses cycles.
+
+**Rule:** use workflow steps by default. Use `runModel` when a method needs the answer halfway through.
+
+</v-click>
+
+<!--
+Misconception: workflows are the only way to combine behaviors. The trap is the ok check: leave out
+the `if`, and the calling method succeeds even though the called method threw.
+
+The saved report belongs to swamp-image, the behavior that was called, not to the caller. The name
+keeps "model": runModel is an extension API name (design/primitives/behaviors.md).
+
+Tested 2026-12-15 with swamp 20261214.174607.0, using a @training/image-audit type whose audit
+method calls swamp-image check. Blank provenance: run from a workflow, `swamp data query` showed
+workflowName and stepName on the caller's data and empty strings on swamp-image's report. Limits:
+call 101 and the 11th nested level each returned ok: false, as did a method calling itself
+("Cycle detected"). On a worker: "context.runModel() is not available in remote execution — move the
+runModel call to a local orchestrator behavior or workflow."
+
+Nested workflows have a depth limit and refuse cycles too.
+The manual's "How Swamp Works" names runModel as the way to act on a result mid-method.
 -->
 
 ---
