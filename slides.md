@@ -7527,6 +7527,55 @@ name"). Remove it on the hub first (swamp serve member remove edge-1), mint a ne
 
 ---
 hideInToc: true
+routeAlias: serve-hub-60
+---
+
+# 60 serves, 49 online. How many need your attention?
+
+Guess first: 11?
+
+<v-click>
+
+<div class="grid grid-cols-2 gap-4">
+<img src="/images/stack72-serve-hub-60-2026-11.png" class="rounded border border-gray-600" alt="Serve hub fleet map with a hub in the middle, 49 of 60 serves online around it, 6 stale and 5 offline further out, and a list headed Needs attention, 16" />
+<img src="/images/stack72-serve-hub-zoom-2026-11.png" class="rounded border border-gray-600" alt="The same map zoomed in on billing-ap-2: online, checked in 9 seconds ago, 5 workers, and marked in yellow as not on the hub's version" />
+</div>
+
+**16.** Five are offline and six are stale. The other five are **online but behind the hub's version**,
+like `billing-ap-2`: checked in 9 seconds ago, ready, and running last week's swamp.
+
+</v-click>
+
+<v-click>
+
+Stack72 wants to act on that list next: *"roll out updates, grant changes, config changes etc"*.
+Today the hub only shows it.
+
+</v-click>
+
+<!--
+Misconception: a green dot means nothing to do. Online answers "is the serve there?"; the version ring
+answers "is the serve current?". Offline and stale members can be behind as well: billing-sa-2,
+data-us-1, edge-ap-1 and ml-sa-1 are.
+
+Source: swamp Discord #discussion, evening of 2026-11-26, three days before the preview release.
+Stack72 posted the app as it grew, by the screenshot times: a table of five serves (00:18, "Well hello
+little dashboard..."), a first map (00:29, "and yes this is a real app"), then this map (01:20, "it's a
+serve hub with 60 nodes that have checked in") and the zoom (01:22). About an hour from first to last.
+The placeholder member ids and commit hashes (00000000-..., aaaaaaaa) suggest test members, not 60
+production serves.
+
+"I am building the ability that you can centrally manage those central servers so swamp will be able to
+roll out updates, grant changes, config changes etc. it's a command center for your swamp serve
+instances."
+
+The same thread, on repos instead of serves: keeb has "273 swamp repos its kind of a problem" and finds
+it "weird that i need to have 270 swamp serves running". Stack72: "the inventory for these MUST be part
+of the product", and "they can all run from the same" serve.
+-->
+
+---
+hideInToc: true
 ---
 
 # Why does federation need `serve.yaml` version 2?
