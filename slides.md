@@ -6396,7 +6396,6 @@ datastore; making runs happen on a clock needs swamp serve.
 ---
 hideInToc: true
 routeAlias: dashboard-themes
-class: compact-table
 ---
 
 # Can you restyle a swamp dashboard while it's running?
@@ -6421,19 +6420,25 @@ colors:
   dark:  { accent: "#818cf8" }
 ```
 
-Commit the folder: every serve and checkout gets the same look. A `theme.css` can hide or relabel
-parts of the page, so review it like any other commit.
-
-</div>
 <div class="text-sm">
 
-| What happens | How |
-| --- | --- |
-| An open dashboard changes within seconds | Each health check carries a theme version |
-| Viewers choose a theme | A picker in the sidebar, kept in each browser |
-| One brand for everyone | `default: true`, plus `locked: true` to hide the picker |
-| A broken edit | Reported; the page keeps the last good copy |
-| Apps follow along | The colours are sent to each app |
+- An open dashboard changes within seconds
+- Viewers pick a theme in the sidebar; `locked: true` gives everyone one brand
+- A broken edit is reported, and the page keeps the last good copy
+
+</div>
+
+</div>
+<div>
+
+<img src="/images/dashboard-theme-hyperspace.png" class="w-full rounded border border-gray-600" alt="Stack72's Hyperspace Command theme: a dark starfield dashboard with neon stat tiles and an executions chart" />
+
+<div class="text-sm mt-2">
+
+Stack72's theme, 24 Nov. Commit the folder and every serve and checkout gets the same look. A
+`theme.css` can hide or relabel parts of the page, so review it like any other commit.
+
+</div>
 
 </div>
 </div>
@@ -6450,7 +6455,8 @@ customise the swamp dashboard 😄 ... while it's running :d and it will auto-lo
 way of being able to customize it so it's the right thing to ship ... and it saves the themes".
 (That afternoon bmonty "got a little distracted customizing herdr", and jpisgeek posted his herdr
 theme; see the herdr slide.) bmonty on Stack72's screenshot: "Reminds me of the systems you see in
-TV/movies".
+TV/movies". The screenshot is Stack72's, posted 22:41 his time: "Hyperspace Command", a custom
+name, logo, fonts and theme.css. Apps inside the dashboard get the theme's colours too.
 
 Checked against swamp 20261214.174607.0: design/surfaces/dashboard-themes.md (last verified
 2026-11-24) and the skill's serve/dashboard-theme.md. One folder per theme under
