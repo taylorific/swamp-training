@@ -6395,6 +6395,84 @@ datastore; making runs happen on a clock needs swamp serve.
 
 ---
 hideInToc: true
+routeAlias: dashboard-themes
+---
+
+# Can you restyle a swamp dashboard while it's running?
+
+The dashboard is open on a wall screen and you want your team's colours and logo on it. Guess first:
+do you restart `swamp serve`, change a setting, or something else?
+
+<v-click>
+
+<div class="grid grid-cols-2 gap-4">
+<div>
+
+**Save a file in the repo.** No command, flag or restart.
+
+```yaml
+# dashboard-themes/night-shift/theme.yaml
+label: Night shift        # its name in the picker
+name: Acme Ops            # replaces "Swamp"
+logo: logo.svg
+colors:
+  light: { accent: "#4f46e5" }
+  dark:  { accent: "#818cf8" }
+```
+
+<div class="text-sm">
+
+- An open dashboard changes within seconds
+- Viewers pick a theme in the sidebar; `locked: true` gives everyone one brand
+- A broken edit is reported, and the page keeps the last good copy
+
+</div>
+
+</div>
+<div>
+
+<img src="/images/dashboard-theme-hyperspace.png" class="w-full rounded border border-gray-600" alt="Stack72's Hyperspace Command theme: a dark starfield dashboard with neon stat tiles and an executions chart" />
+
+<div class="text-sm mt-2">
+
+Stack72's theme, 24 Nov. Commit the folder and every serve and checkout gets the same look. A
+`theme.css` can hide or relabel parts of the page, so review it like any other commit.
+
+</div>
+
+</div>
+</div>
+
+</v-click>
+
+<!--
+Misconception: a dashboard's look is the product's, or needs a config change and a restart.
+
+Source: swamp Discord #discussion, 2026-11-24. Adam, to zts: "one of the design principles of
+swamp is that every layer is pluggable". Stack72: "which I am also doing now for the dashboard 😉
+You should be able to customise your swamp serve dashboard". Three hours later: "you can now
+customise the swamp dashboard 😄 ... while it's running :d and it will auto-load". "I love the herdr
+way of being able to customize it so it's the right thing to ship ... and it saves the themes".
+(That afternoon bmonty "got a little distracted customizing herdr", and jpisgeek posted his herdr
+theme; see the herdr slide.) bmonty on Stack72's screenshot: "Reminds me of the systems you see in
+TV/movies". The screenshot is Stack72's, posted 22:41 his time: "Hyperspace Command", a custom
+name, logo, fonts and theme.css. Apps inside the dashboard get the theme's colours too.
+
+Checked against swamp 20261214.174607.0: design/surfaces/dashboard-themes.md (last verified
+2026-11-24) and the skill's serve/dashboard-theme.md. One folder per theme under
+dashboard-themes/<id>/: theme.yaml (label, name, logo, favicon, fonts, shape.radius, colour
+tokens for light and dark, default, locked) and an optional theme.css. Every key is optional; set
+related tokens together (accent, accent-hover, accent-subtle) and both modes, or a mode left out
+keeps swamp's palette. It works for swamp serve, swamp dashboard and the apps area. The page has
+no theme clock: "each health snapshot carries themeVersion, and the page fetches the index only
+when it changes". theme.css can't fetch anything (@import and non-data: url() are refused), but
+"it can hide or relabel parts of the page, so a theme carries the trust of a commit to the repo".
+No contrast check. The swamp start page keeps its own palette. Check with
+curl https://<serve-host>/dashboard-theme; the theme is public so the login page is branded.
+-->
+
+---
+hideInToc: true
 routeAlias: serve-apps
 ---
 
