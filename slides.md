@@ -111,6 +111,49 @@ Swamp will make your agent use better, more reliable and more cost effective.
 
 ---
 hideInToc: true
+routeAlias: what-problem
+class: compact-table
+---
+
+# Which problem brings you to swamp?
+
+R.I.Pienaar, new to swamp, watched the intro video: great, but *"not big on 'if you have this
+problem to solve, swamp is the tool'"*. Which of these three people are you?
+
+| You | What you bring | Start here |
+| --- | --- | --- |
+| *"a shortish prompt"* | An idea; good enough is fine | <Link to="first-prompt" title="Paul's status page"/> |
+| *"a former IaC lover"* | Systems you already run | <Link to="platform-swamp-layout" title="The team's platform repo"/> |
+| *"6 months in thinking about a thing"* | A detailed, long-term vision | <Link to="stagecraft" title="Stagecraft"/> |
+
+<v-click>
+
+Swamp doesn't choose for you. keeb: *"we ship a primitive which helps you solve problems."* Two days
+later, R.I.Pienaar shared an explainer with the shortest answer yet:
+
+> Use the model to write the automation, not to be the automation.
+
+</v-click>
+
+<!--
+Misconception: swamp is a product for one kind of person, so a newcomer has to work out whether they
+qualify. R.I.Pienaar laid out a spectrum and asked where swamp sits; keeb's answer was "I literally
+think about this all day".
+
+Source: swamp Discord #discussion, 2026-11-25. R.I.Pienaar: 'Do yous have a "what is swamp when
+you're not on 15 cups of coffee a day like us?" guide'; "web site is a lot of do tech thing with tech
+things and not a lot of why or to what desired outcome"; "get its lego and not flat pack furniture
+and this is a good thing"; "I have invested 6 months in thinking about a thing and i know what I want
+in minutiae". keeb compared the choice to IaaS vs. PaaS, and said of a customer: "they really wanted
+a product to make a whole bunch of decisions so they didnt have to".
+The third column is this deck's mapping, not the Discord's.
+
+The closing line is from the explainer R.I.Pienaar posted on 2026-11-27 ("Got the slop machine to
+explain it to me in a way that makes sense (to me at least)"), so an AI wrote the sentence.
+-->
+
+---
+hideInToc: true
 routeAlias: skill-for-loop
 ---
 
@@ -1570,6 +1613,72 @@ to anything.
 questions and starts building. Plain words get you the guided version.
 
 > <img src="/images/sc-mark.png" class="inline-block h-6 align-text-bottom" alt="swamp" /> **Swamp told the agent, via the `swamp-getting-started` skill:** ask for the goal in the user's words, not by implementation type, and jump straight to the `swamp` skill only when the user already speaks swamp.
+
+---
+hideInToc: true
+routeAlias: first-prompt
+---
+
+# How much do you need to say to get a working app?
+
+<div class="grid grid-cols-2 gap-6">
+<div class="text-sm">
+
+Paul Stack's one prompt (25 Nov), shortened:
+
+> I want to build the equivalent of a replacement for statuspage.io … a Swamp serve instance that has
+> workflows that check out to services that I suggest every X period of time. …
+>
+> Then I want to have the dashboard enabled with an app that shows those services as direct
+> dependencies of my system.
+>
+> You can start with GitHub.com …
+
+plus a table of names: "Partial outage" is "Rising waters".
+
+</div>
+<div>
+
+<v-click>
+
+<img src="/images/stack72-swamp-watch-first-2026-11.png" class="rounded border border-gray-600" alt="The first Swamp Watch: 'The swamp is calm, all 1 dependency is operational', a map with GitHub as the only dependency of Swamp, and a log of past GitHub incidents" />
+
+*"There's a 10 minute app."* *"That was 1 prompt."*
+
+</v-click>
+
+</div>
+</div>
+
+<v-click>
+
+The prompt names **the outcome**, **what may change** (services, period) and **one thing to start
+with**. It leaves the files, schemas and code to the agent.
+
+</v-click>
+
+<!--
+Misconception: you need either a vague wish or a full specification. The previous slide shows that a
+vague request works because the agent asks questions. This prompt knows swamp's parts (serve,
+workflows, extension, app), so the agent can build straight away.
+
+Source: swamp Discord #discussion, 2026-11-25. Stack72 posted this screenshot at 17:00 his time with
+"There's a 10 minute app @sntxrr" and "(that was 1 prompt)", then the prompt: "And it nailed the
+extension". The full prompt:
+
+"I want to build the equivalent of a replacement for statuspage.io. Effectively what this would
+become is a Swamp serve instance that has workflows that check out to services that I suggest every X
+period of time. We can make that period of time configurable, the same as we can make the list of
+services configurable. Then I want to have the dashboard enabled with an app that shows those services
+as direct dependencies of my system. You can start with GitHub.com because that's always the first one
+that we actually talk to, and then start from there. You need to look at a Swamp extension, which has
+a web app as part of it, which is for the UI view of the application. The system will be called Swamp
+Watch and you should build a theme specific to that application." Then the terminology table.
+
+Stack72 to R.I.Pienaar: "swamp and your agent will allow you to scaffold and then iterate toward the
+outcome". The next version, 29 minutes later by the screenshot times, is on "One prompt, one status
+page". Ask the room: which sentence would you change to watch your own systems?
+-->
 
 ---
 hideInToc: true
@@ -4653,7 +4762,7 @@ swamp extension source list
 | From → to | How | Watch out for |
 | --- | --- | --- |
 | Building blocks → project | `swamp extension source add <path>` | `.swamp-sources.yaml` is gitignored: each machine and CI adds its own paths, or pulls the published extension |
-| Project → clearing house | Both repos on one S3 or GCS datastore, each in its own **namespace**; the clearing house runs `swamp datastore catalog pull --namespaces crm` | A filesystem datastore refuses `catalog pull` |
+| Project → clearing house | Both repos on one S3 or GCS datastore, each in its own **namespace**; the clearing house runs `swamp datastore catalog pull --namespaces crm` | Datastore **format 2** only: set up both with `--format 2`. v3, the default, refuses `catalog pull` |
 | Or: none | The clearing house sources the same building blocks and runs its own methods | It fetches the data again, with its own secrets |
 
 <!--
@@ -4667,6 +4776,9 @@ checked: two repos sharing a filesystem datastore can each claim a namespace, bu
 says "Catalog pull requires a remote datastore (e.g. S3)", and the clearing house's
 `swamp data query` sees none of the project's data. The S3 path is from the swamp skill's
 namespaces reference and was not run here.
+v3: src/cli/commands/datastore_catalog_pull.ts refuses with "Catalog pull is only for format 2
+datastores" (read in the source on 2026-12-15, not run). See "Which swamp decision can't you change
+next month?".
 -->
 
 ---
@@ -4740,10 +4852,60 @@ gcp_api_inventory to gcp_api_drift. No code is visible. The tree here is shorten
 Say if asked:
 - `models/` is the older spelling of `extensions/behaviors/`; swamp loads both.
 - Most files have a test beside them, but not all: gcp_billing_reconciliation.ts has none in view.
-- serve_factory also has swamp_serve.ts, swamp_serve_endpoint.ts and gce_vm_runtime.ts. The names
-  suggest behaviors that create swamp serves on Google Cloud.
+- serve_factory also has swamp_serve.ts, swamp_serve_endpoint.ts and gce_vm_runtime.ts. John's deck
+  "Platform Swamp: A serve is a lifecycle" (2026-12-04) shows what they're for: the ops serve runs the
+  @swamp/serve-factory extension, and its serve-create workflow gives each team a project, VM, private
+  endpoint, vault and guardrails. Slides: swamp-club.com/campaign/operating-swamp-serve
 - The team's platform repo has grants too, but the screenshots don't show them, or any workflows,
   vaults or datastore settings.
+-->
+
+---
+hideInToc: true
+routeAlias: repo-structure
+class: compact-table
+---
+
+# So is there a right structure for a swamp repo?
+
+Paul: *"repo structure doesn't matter"*. jpisgeek: "no wrong way" is *"too open ended"*. Who's right?
+
+<v-click>
+
+Both, about different things:
+
+| Decision | Change your mind later? |
+| --- | --- |
+| Which folder an extension's code sits in | Easy. Move the file, and the next run carries on |
+| Which repo an extension lives in | Easy. Other repos load the code with `swamp extension source add` |
+| Which **datastore** holds the history | Hard. See <Link to="hard-to-undo" title="what v3 refuses"/> |
+
+**Choose folders for your own reading. Choose datastores with care.**
+
+</v-click>
+
+<v-click>
+
+> think more about how repo structure should work for you rather than being forced down a path
+
+Paul Stack adds that Terraform and Pulumi layouts becoming "the way" *"kinda breaks my heart"*.
+
+</v-click>
+
+<!--
+Misconception: there's an official layout, and starting without it means a rewrite later.
+
+Source: swamp Discord #discussion, 2026-11-25. Stack72: "that;s the thing about swamp - repo structure
+doesn't matter"; "Seeing the TF and Pulumi repo convention being "the way" kinda breaks my heart
+because that's the type of shit we trained people at the beginning and the inflexible nature of it is
+just pain". jpisgeek: "when someone says, there is no wrong way...that's too open ended". mellens:
+"I'm more bothered about not ending up with some horrible Terragrunt sprawl". kneel: "it's less about
+how to use swamp "the right way" than it is how to not use it "the wrong way"". bixu's team asks the
+same: what should be one repo or one team's, and what should be reusable.
+
+Row 1 was run on swamp 20261214.174607.0 (2026-12-15): a behavior type moved from
+extensions/behaviors/ to extensions/behaviors/ops/nested/; the next run wrote version 2 of the same data.
+Row 2: see "How do the three kinds connect?".
 -->
 
 ---
@@ -6859,6 +7021,9 @@ the watch on its own serve, like <Link to="serve-per-datacenter" title="a serve 
 </div>
 
 <!--
+Screenshot times: the first version, watching only GitHub, is 17:00 ("How much do you need to say to
+get a working app?"); this one, with six dependencies in severity groups, is 17:29.
+
 Misconception: a swamp app is a view of the swamp it runs in, so monitoring with it means
 monitoring from inside. The app shows whatever its serve's workflows collect; that serve can watch
 other systems, including another swamp serve.
@@ -7037,7 +7202,7 @@ what the guidance is". 2026-11-26, Stack72: "I am building the ability that you 
 manage those central servers, so swamp will be able to roll out updates, grant changes, config
 changes etc".
 
-John Watson's session, 2026-12-04: "A guided tour of how we manage multiple swamp serves, hundreds
+John Watson's session, 2026-12-04 (not recorded; Stack72 said they "will run it again"): "A guided tour of how we manage multiple swamp serves, hundreds
 of connected fleet workers and tens thousands of webhooks/workflows per day". Slides and summary:
 swamp-club.com/campaign/operating-swamp-serve ("Each team gets its own runtime and access
 boundaries, and ops keeps authority over the lifecycle"): a golden VM image and a Docker worker
@@ -7049,6 +7214,62 @@ retirement from day one.
 Since: kneel 2026-12-11, "that feeling when your agent, on its own, suggests spinning up a new swamp
 for a distinct workstream that shouldn't be part of any existing one". Sergey 2026-12-10 asked for
 sizing guidance; Stack72: "we will provide that". Federation is still slice 1 (see only).
+-->
+
+---
+hideInToc: true
+routeAlias: hard-to-undo
+class: compact-table
+---
+
+# Which swamp decision can't you change next month?
+
+kneel worries about *"footguns for operators"*. We set up a repo on datastore v3, the default from
+`swamp repo init`, saved some data, then changed our minds. Guess which change swamp refused.
+
+<v-click>
+
+| Change | On v3 |
+| --- | --- |
+| Move a behavior's code to another folder | **Works.** The next run saved version 2 of the same data |
+| Give the repo a namespace, or remove one | **Refused:** *"not supported yet: its commits are recorded per namespace"* |
+| Point a second repo at the same datastore folder | **Refused:** *"needs a new, empty directory"* |
+
+On v2, `namespace set` and `namespace migrate` moved the data. v3 gives that up for now.
+
+</v-click>
+
+<v-click>
+
+**So draw the line before the data arrives:** one repo, one datastore, for each team or job you may
+want to split off. If you split later, plan for the history to stay behind.
+
+</v-click>
+
+<!--
+Misconception: agents make every wrong shape cheap to fix. Adam's point on the previous slide holds for
+code; saved history is the exception today.
+
+Run on swamp 20261214.174607.0, 2026-12-15, filesystem datastores in scratch repos. Full error for
+`namespace set`, `unset` and `migrate`: "Changing the namespace of a v3 datastore is not supported yet:
+its commits are recorded per namespace. To use a namespace, run `swamp datastore namespace set <name>`
+before `swamp datastore setup filesystem --path <dir> --format 3`."
+
+Catch: `swamp repo init` already makes a v3 datastore, so even a new, empty repo refuses `namespace
+set`. What worked: `datastore setup filesystem --path <tmp> --format 2`, then `datastore namespace set
+ops`, then `datastore setup filesystem --path <dir> --format 3 --skip-migration`.
+
+design/enablers/datastores.md: "moving existing records, or a checkout, between namespaces is Phase 6",
+so this may change. Not tested on an S3 or GCS bucket; the docs say a v3 bucket prefix must also be new
+and empty. Team mode is how several machines share one v3 datastore ("Three people write one datastore
+at the same moment").
+
+kneel, 2026-11-25: "parts of swamp are becoming pretty significant footguns for operators, and i worry
+they're going to become barriers to adoption"; "if i discover that i need a different isolation boundary
+six months down the road, how much of what i've built am i going to have to rearchitect".
+
+Exercise: six months in, split one serve in two. List what moves: behaviors, data, credentials, grants,
+workflow dependencies. Which one has no command?
 -->
 
 ---
