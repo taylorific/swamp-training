@@ -12197,6 +12197,57 @@ gives each host its own.
 
 ---
 hideInToc: true
+routeAlias: does-it-drift
+class: compact-table
+---
+
+# Does an EC2 instance drift?
+
+You just broke a server by hand and watched swamp catch the drift. Guess first: is a cloud
+instance the same problem?
+
+<v-click>
+
+**Not the same way.** Adam (Stategraph debate, 9 Dec): *"Your EC2 instance doesn't magically drift
+... it dies."*
+
+| | A server people log into | A resource behind an API |
+| --- | --- | --- |
+| What changes it | Several users at once; package updates overwrite config files | Someone else's API call or console click; or it dies |
+| What you need | Detect and repair, like the last two exercises | Notice what changed or vanished, then decide |
+| Locking | Still matters: two writers mustn't write the same data at once | Same, but *"I can put the lock wherever I want"*, not at a module boundary |
+
+Keep the principles, move where they live: *"which of these concepts still matter and at what
+layer do they matter?"*
+
+</v-click>
+
+<!--
+Misconception: drift is one problem, so the tool that fixed it for servers fixes it for cloud
+resources the same way.
+
+Source: "Stategraph vs. Swamp Club", Stategraph Demo Day, 2026-12-09 (youtube.com/watch?v=T1YpKvk2JII),
+Adam at 42:00-44:50: "when we built configuration management in the early days, we were building
+configuration management for operating systems running in data centers ... every computer had
+multiple people ... the computer would drift because you had multiple human beings doing stuff to
+the computer at the same time ... package updates ... would just overwrite a config file that you
+changed". Then "we extended the idea of drift up into ... managing something across an API
+boundary ... your EC2 instance doesn't magically drift. Like what it happens to it is it dies,
+right? It gets destroyed. Like and then maybe we have to bring it back." On locking (after Paul
+described swamp's locking on shared data): "it still matters that you don't write to the same data
+at the same time ... do I have to do that at the layer of ... a Terraform module boundary? No."
+And the close: "I'm still going to use the principles ... I think in terms of promises, I think in
+terms of agents, I think in terms of convergence and idempotency and I think in terms of drift ...
+But I need my tools to not think about them the way they used to".
+
+The middle row's "console click" is ours, not Adam's: ClickOps still changes cloud resources, and
+the Terraform-shop slide's "Alongside" path keeps drift detection for exactly that. Adam's point
+is that the cause and the response differ from a shared server's. Pairs with the generate-iac
+slide: idempotence and convergence become "properties of the solution, rather than the framework".
+-->
+
+---
+hideInToc: true
 ---
 
 # Your turn: run your role both ways
@@ -12354,6 +12405,71 @@ stuff": https://swamp-club.com/extensions/@mellens/swamp-migrate
 
 Same advice as the config-management slides: if the Terraform works and nobody is asking new
 questions of it, start alongside.
+
+Paul's on-ramp, from the Stategraph debate (2026-12-09, 62:00): people at HashiConf asked what to
+do with an extensive Terraform estate. "Do you have a problem? ... We need to query like a
+production infrastructure to do something." His advice: do that with swamp, then "Feed that into
+the LLM that'll update your Terraform ... that's a perfect on ramp." After three to five times, "why do I need to feed it in my Terraform? Why can't I just
+change like my workflow that way?" An enterprise customer uses the same queries to onboard new
+platform engineers and SREs.
+-->
+
+---
+hideInToc: true
+routeAlias: compliance-terraform
+class: compact-table
+---
+
+# Does Terraform make you compliant?
+
+Malcolm, Stategraph's CTO: Terraform's constraints give guarantees you can show an auditor, with
+*"no like weird stuff ... somebody made a behavior that works this way."* Guess first: what
+actually makes a team compliant?
+
+<v-click>
+
+**An agreement with the auditor.** Adam: *"What makes you compliant is somebody sat down with an
+auditor"* and both agreed a report proves a control.
+
+<div class="text-sm">
+
+| Who | Point |
+| --- | --- |
+| Adam | Made a company Sarbanes-Oxley compliant in two weeks by automating every control with the auditors. *"I could be compliant with Perl scripts that just have names that have numbers after them"* |
+| Adam | Still a real reason to keep Terraform: re-proving *"these 80 controls"* another way is *"organizational inertia that's expensive"* |
+| Malcolm | Terraform has *"a rich ecosystem around compliance"* that established organizations can keep using |
+| Paul | Grants stop anyone adding behaviors to swamp club's central ops cluster. Production keys on a laptop are *"a process problem"*, not a swamp one |
+
+</div>
+
+</v-click>
+
+<!--
+Misconception: compliance is a property of the tool, so leaving Terraform means losing it. The
+property comes from controls negotiated with an auditor; the tool produces the evidence.
+
+Source: "Stategraph vs. Swamp Club", Stategraph Demo Day, 2026-12-09 (youtube.com/watch?v=T1YpKvk2JII),
+51:15-56:00. Malcolm: "a value of the restricted constraints that we have is you have guarantees
+that you can easily tell to an auditor of here's how the thing works ... And there's no like weird
+stuff getting in there around like well somebody made a behavior that works this way." Paul: "We
+have central server where you can actually like control who deploys out into prod. You have grant
+access ... We're making swamp compliant using swamp" (John Watson, their head of platform, runs a
+central ops swamp cluster). "Can we just YOLO ... different behaviors into our production cluster?
+No, we absolutely can't. There are grants that stop us from doing it. Can we do it locally against
+... production infrastructure? Sure. If I have the keys to do that ... That's not a swamp problem.
+That's a process problem." That matches lab #5848: grants apply to what goes through serve, so
+production keys belong behind serve, not on laptops.
+
+Adam: "When you say Terraform is the thing that makes me compliant ... Terraform's not what makes
+you compliant. What makes you compliant is somebody sat down with an auditor, said, I use
+Terraform. This ... report I'm showing you, I can show you this report over and over and over
+again, and we both agree that this means I have checked the box on that control." Then: "if you're
+in an existing organization and you've got a bunch of Terraform deployed, that's a real good reason
+to keep Terraform around." Paul: Anton Babenko (compliance.tf) brings the experience; "you have a
+14 year old product ... and you have a seven month old product". Adam's challenge to Malcolm:
+describe your compliance process in three paragraphs, then "build that with Swamp and make me a
+Swamp application that shows it ... I bet it's like 90% ... in one shot". Compare the
+stagecraft-one-shot slide before quoting that figure.
 -->
 
 ---
@@ -12440,6 +12556,72 @@ machine that lets attendees reserve one, each syncing the sample app with swamp 
 under systemd, VS Code on the web behind Caddy auth, "build it with swamp". "It just worked. Then I
 added teardown and redeploy workflows." All of that could be IaC plus bash or Ansible, "But to what
 end?" As behaviors, popping a shell or running a command on a lab machine is already at hand.
+-->
+
+---
+hideInToc: true
+routeAlias: refactor-swamp
+class: compact-table
+---
+
+# What does a refactor look like in swamp?
+
+Malcolm: *"every Terraform looks the same"*, and there are standard tools for moving state. Behaviors
+*"seem kind of nebulous"*. Guess first: how do you refactor a pile of behaviors as an org grows?
+
+<v-click>
+
+**Describe the new outcome, and change the smallest piece.** Adam: *"it either works or it doesn't.
+And if it doesn't, you do it again."*
+
+<div class="text-sm">
+
+| | Terraform | swamp |
+| --- | --- | --- |
+| Make a change | Edit the declaration, then plan and apply | *"I can create workflow two ... that sits on top of workflow one"* |
+| Limit the blast radius | Layered root modules sharing remote state (VPC, app, DNS) | Small workflows; locking on shared data |
+| Restructure | `terraform state mv`, imports, a provider's split resources | The agent rewrites the TypeScript; the data stays typed and queryable |
+| Move everything | Re-declare every resource for the new provider | Paul: swamp club moved production *"five times"* this year, ending on GCP |
+
+</div>
+
+</v-click>
+
+<!--
+Misconception: a uniform format is what makes refactoring safe, so a corpus of custom behaviors
+must get harder to refactor as it grows. Adam's answer: uniformity mattered because people had to
+understand the thing to refactor it; the agent reads whatever is there, and typed data gives it a
+map.
+
+Source: "Stategraph vs. Swamp Club", Stategraph Demo Day, 2026-12-09 (youtube.com/watch?v=T1YpKvk2JII).
+Malcolm (30:00): "the behaviors still seem kind of like nebulous ... Terraform has these
+constraints on it, but you at least know like every Terraform looks the same. And if you want to
+do these state manipulations, there's standard sets of tools for it ... What's a refactoring like
+in Swamp?" Adam (30:30): "that only matters because you had to understand how that thing worked so
+you could refactor it. The agent doesn't care ... You just say what the outcome is and how it's
+different, and then it does it. And then it either works or it doesn't. And if it doesn't, you do
+it again ... under the hood ... there's a bunch of TypeScript modules that expose functions, and
+it's rewriting that code ... that data is typed ... We can query against it."
+
+Paul (38:30-42:00): "we have moved our production infrastructure, I want to say five times now
+... We've gone from running on railway, we've gone to Digital Ocean, we were on App Service, we
+were onto DOKS, we've now gone to GCP ... we can query our existing infrastructure, it creates a
+map because it's structured data. That structured data can then be translated with Claude into
+another provider". "I can have workflow one, which is my base infrastructure ... I can create
+workflow two, which is a version workflow that sits on top of workflow one ... You don't need to
+introduce blast radius". On layering: "you have a VPC layer, you have a remote data store, then you
+share that with an application layer ... That's because we're trying to reduce that blast radius."
+On brittleness (18:20): the AWS provider's S3 bucket resource "split out into like 15 different
+resources".
+
+Malcolm's "baby out with the bathwater" (44:50): Terraform state "is well defined and LLM can
+understand it". Paul's answer: "the structure of a behavior is not intrinsically connected to the
+state of the data." Adam (49:50): "this is a kaikaku moment. It's not a kaizen moment."
+
+Adam also told the story of moving off Deno (64:00): an engineer "rebuilt the entirety of the Deno
+standard library so that we could run it on top of Bun" (Paul: "Called Bunno") in a couple of days
+in the background. As of swamp 20261214.174607.0 that hasn't shipped: design/architecture.md still
+says swamp "compiles to a single Deno binary", and Bun is only the toolchain for swamp apps.
 -->
 
 ---
@@ -12773,6 +12955,8 @@ on how a refactor works, whether behaviors get messy as an org grows, "baby out 
 bathwater" (why drop Terraform's state file), and compliance and audit guarantees. "Malcolm's
 close: the two companies share a long-term vision, and there's a 'better together' story.
 Follow-up agreed: a part two where Paul live-codes a swamp datastore backend on Stategraph."
+The recording's config-management material is on three slides: "Does an EC2 instance drift?",
+"Does Terraform make you compliant?" and "What does a refactor look like in swamp?".
 oldercrow afterwards: "I would take the advice to start putting a layer of intent across any IAC
 you have and try and extract a new layer of control, swamp or not".
 -->
