@@ -12155,8 +12155,9 @@ swamp worker token create k3s-prod --duration 7d \
 
 | Worry | Answer |
 | --- | --- |
-| A token per server? | Stack72: *"a token for a cluster of servers"*, read from a vault at boot |
-| A worker claims another fleet's work | It can't: every worker the token enrolls carries `fleet=k3s-prod`; another value is refused |
+| A token per server? | Stack72: *"a token for a cluster of servers"*, with *"max enrolments set at a very large number"* |
+| How does a new host get the token? | Stack72: from your vault at startup. But what unlocks the vault? bixu chose cloud `user_data` |
+| A worker asks for another fleet's label | Refused: this token's workers always carry `fleet=k3s-prod` |
 | The token's lifetime | `--duration` is a hard deadline: its workers disconnect when it passes. Rotate before then |
 | A worker attacks serve | Only results come back; bixu: treat them as untrusted input |
 
@@ -12176,8 +12177,8 @@ what workers send back: "the only thing that comes back is the result and they'r
 datastore". bixu: "as long as that's treated as untrusted input by serve we are good to go".
 
 kneel 2026-11-24 asked whether serve can limit a worker to an allow-list of behaviors. Stack72:
-"not unless you lock it down specifically by placement / labels". A bound --label is that lock: a
-worker offering another value for the label is refused.
+"not unless you lock it down specifically by placement / labels". A bound --label is half of that
+lock: it holds this token's workers to one fleet. Other tokens' workers are the next slide.
 
 Checked on swamp 20261214.174607.0: the command on the slide made a token expiring in 7 days, with
 maxEnrollments "unlimited" and labels {fleet: k3s-prod}, stored in the _token-secrets vault
@@ -12185,6 +12186,63 @@ maxEnrollments "unlimited" and labels {fleet: k3s-prod}, stored in the _token-se
 worker-token key is never released to a dispatched step). Default --max-enrollments is 1. Revoked
 straight after. See "What tripped us up putting a worker on the host" for --cache-dir and the hard
 deadline.
+-->
+
+---
+hideInToc: true
+routeAlias: fleet-token-leak
+class: compact-table
+---
+
+# One token enrolls unlimited hosts. What if a token leaks?
+
+bixu's worry: *"someone reads that reg token and registers an unwanted host"*. We played the thief
+against a local serve. Guess which two attempts worked.
+
+<v-click>
+
+| The thief holds | and tries | Result |
+| --- | --- | --- |
+| The fleet's token | to join the fleet | **Joins**, and can be sent the fleet's jobs |
+| The fleet's token | to join as `fleet=web` | Refused: the token binds `fleet` |
+| Some other valid token | to join as `fleet=k3s-prod` | **Joins**, by default |
+
+</v-click>
+
+<v-click>
+
+Close the third door by letting only tokens supply the label:
+
+```bash
+swamp serve --reserved-worker-labels fleet
+```
+
+The first door stays open while the token is valid, so keep `--duration` short. If the token leaks,
+`swamp worker token revoke k3s-prod` disconnects **every** host it enrolled, good ones included.
+
+</v-click>
+
+<!--
+Misconception: a label bound to the fleet's token protects the fleet. It limits that token only. A worker
+picks its own labels, so any other valid token could claim the fleet's label until serve reserves the key.
+
+Source: bixu and Stack72, swamp Discord #discussion, 2026-11-26. bixu: "The overall goal of these
+thought experiments for me is to prevent anyone pwning the orchestration server." bixu can't use a low
+max-enrollments "due to autoscaling", and keeps the workers read-only (inventory) for now.
+
+Run on swamp 20261214.174607.0, 2026-12-15, one local serve, all workers on one Mac:
+- Two workers joined on one unlimited token bound to fleet=k3s-prod.
+- The same token with --label fleet=web: "label conflicts with the token: it binds 'fleet' to 'k3s-prod'".
+- A separate single-use token with --label fleet=k3s-prod: enrolled, listed with the fleet's label.
+- After restarting serve with --reserved-worker-labels fleet, the same attempt: "label is reserved by the
+  orchestrator: only a token can supply 'fleet'".
+- Revoke printed both fleet workers under "Disconnected workers"; each then stopped with "has been revoked".
+No job was dispatched to the thief's worker. That a matching worker receives the fleet's work is from the
+swamp skill's remote-execution reference ("Containing a leaked token").
+
+Reserve every label key that selects sensitive work, on every serve node; changing the list needs a
+restart. `swamp worker token rotate` makes a new secret under the same name and can deliver it to connected
+workers (from its help, not run here); cloud-init's copy must be updated too.
 -->
 
 ---
