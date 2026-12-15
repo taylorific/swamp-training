@@ -4671,6 +4671,83 @@ namespaces reference and was not run here.
 
 ---
 hideInToc: true
+routeAlias: platform-swamp-layout
+class: compact-table
+---
+
+# What's in the swamp team's own platform repo?
+
+<div class="grid grid-cols-2 gap-6">
+<div>
+
+`platform-swamp` holds the team's infrastructure, grants and image builds. Some of the extensions John built there:
+
+```text
+extensions/
+├── files/gcp-clickhouse/
+├── models/
+│   ├── _lib/
+│   ├── serve_factory/
+│   │   ├── swamp_serve_project.ts
+│   │   ├── swamp_serve_pool.ts
+│   │   └── swamp_serve_guardrails.ts  …
+│   ├── cloudflare_dns_records.ts
+│   ├── gcp_api_inventory.ts
+│   └── gcp_api_inventory_test.ts  …
+└── reports/
+    ├── gcp_api_drift.ts
+    ├── gcp_cost_anomalies.ts
+    └── gcp_key_audit_report.ts  …
+```
+
+</div>
+<div>
+
+Guess first: why is API **inventory** in one folder and API **drift** in another?
+
+<v-click>
+
+| Folder | Its job, judging by the names |
+| --- | --- |
+| `models/` | **Collect and change**: API inventory, DNS records, new serves |
+| `reports/` | **Judge**: drift, cost anomalies, key audits, label compliance |
+| `_lib/` | Code that several files share |
+| `*_test.ts` | Tests, beside the file they check |
+
+An example, not a rule: *“there's no right or wrong way, it's very specific to your own setup”*
+(Paul Stack).
+
+</v-click>
+
+</div>
+</div>
+
+<!--
+Misconception: a drift check or a cost audit is one script that fetches the data and decides what is
+wrong. Here the file names suggest two halves: a behavior saves facts, a report reads and judges them.
+
+Source: swamp Discord #discussion, 2026-11-25. mellens asked how infrastructure is laid out without
+IaC. Stack72 (Paul): "we have an entire platform-swamp repo with all of the infrastructe and grants
+and build setup for our images". John "was able to do a clickhouse migration from DigitalOcean to GCP
+easily". Two screenshots of the file tree followed: "an example of the extensions he's built", then
+"all the reports to go with them", "and that's jsut the first fold of the screen". Also: "repo
+structure doesn't matter - we have a platform monorepo with multiple nested folders insider for
+different things".
+
+Inferred, not stated: the table is read from file and folder names, and so is the link from
+gcp_api_inventory to gcp_api_drift. No code is visible. The tree here is shortened.
+
+Say if asked:
+- `models/` is the older spelling of `extensions/behaviors/`; swamp loads both.
+- Most files have a test beside them, but not all: gcp_billing_reconciliation.ts has none in view.
+- serve_factory also has swamp_serve.ts, swamp_serve_endpoint.ts and gce_vm_runtime.ts. The names
+  suggest behaviors that create swamp serves on Google Cloud.
+- The team's platform repo has grants too, but the screenshots don't show them, or any workflows,
+  vaults or datastore settings.
+-->
+
+---
+hideInToc: true
 ---
 
 # Your turn: plan where `@acme/viu-install` lives
