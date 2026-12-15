@@ -6395,6 +6395,78 @@ datastore; making runs happen on a clock needs swamp serve.
 
 ---
 hideInToc: true
+routeAlias: dashboard-themes
+class: compact-table
+---
+
+# Can you restyle a swamp dashboard while it's running?
+
+The dashboard is open on a wall screen and you want your team's colours and logo on it. Guess first:
+do you restart `swamp serve`, change a setting, or something else?
+
+<v-click>
+
+<div class="grid grid-cols-2 gap-4">
+<div>
+
+**Save a file in the repo.** No command, flag or restart.
+
+```yaml
+# dashboard-themes/night-shift/theme.yaml
+label: Night shift        # its name in the picker
+name: Acme Ops            # replaces "Swamp"
+logo: logo.svg
+colors:
+  light: { accent: "#4f46e5" }
+  dark:  { accent: "#818cf8" }
+```
+
+Commit the folder: every serve and checkout gets the same look. A `theme.css` can hide or relabel
+parts of the page, so review it like any other commit.
+
+</div>
+<div class="text-sm">
+
+| What happens | How |
+| --- | --- |
+| An open dashboard changes within seconds | Each health check carries a theme version |
+| Viewers choose a theme | A picker in the sidebar, kept in each browser |
+| One brand for everyone | `default: true`, plus `locked: true` to hide the picker |
+| A broken edit | Reported; the page keeps the last good copy |
+| Apps follow along | The colours are sent to each app |
+
+</div>
+</div>
+
+</v-click>
+
+<!--
+Misconception: a dashboard's look is the product's, or needs a config change and a restart.
+
+Source: swamp Discord #discussion, 2026-11-24. Adam, to zts: "one of the design principles of
+swamp is that every layer is pluggable". Stack72: "which I am also doing now for the dashboard 😉
+You should be able to customise your swamp serve dashboard". Three hours later: "you can now
+customise the swamp dashboard 😄 ... while it's running :d and it will auto-load". "I love the herdr
+way of being able to customize it so it's the right thing to ship ... and it saves the themes".
+(That afternoon bmonty "got a little distracted customizing herdr", and jpisgeek posted his herdr
+theme; see the herdr slide.) bmonty on Stack72's screenshot: "Reminds me of the systems you see in
+TV/movies".
+
+Checked against swamp 20261214.174607.0: design/surfaces/dashboard-themes.md (last verified
+2026-11-24) and the skill's serve/dashboard-theme.md. One folder per theme under
+dashboard-themes/<id>/: theme.yaml (label, name, logo, favicon, fonts, shape.radius, colour
+tokens for light and dark, default, locked) and an optional theme.css. Every key is optional; set
+related tokens together (accent, accent-hover, accent-subtle) and both modes, or a mode left out
+keeps swamp's palette. It works for swamp serve, swamp dashboard and the apps area. The page has
+no theme clock: "each health snapshot carries themeVersion, and the page fetches the index only
+when it changes". theme.css can't fetch anything (@import and non-data: url() are refused), but
+"it can hide or relabel parts of the page, so a theme carries the trust of a commit to the repo".
+No contrast check. The swamp start page keeps its own palette. Check with
+curl https://<serve-host>/dashboard-theme; the theme is public so the login page is branded.
+-->
+
+---
+hideInToc: true
 routeAlias: serve-apps
 ---
 
