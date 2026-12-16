@@ -583,7 +583,8 @@ New in swamp 20261013.025835. `swamp start --json` lists workspaces and the agen
 --no-browser prints the page address instead. A new workspace goes in --path, else the folder
 set with `swamp config set workspaces.dir`, else swamp's data directory.
 
-In progress, not shipped (Seth, Swamp Weekly, week ending 2026-11-20, 2:45): one serve host for many workspaces, "a
+A preview since 2026-11-30 (`swamp serve host`, swamp PR #4065): one serve host for many workspaces. Seth
+described the plan in Swamp Weekly, week ending 2026-11-20 (2:45): "a
 single service that knows about your workspaces and can create, manage, serve instances that
 will route through it", so the many repos around your home directory, some with their own
 swamp serve, share one address and one sign-in.
@@ -2589,7 +2590,8 @@ routeAlias: behavior-rename
 
 </div>
 
-Stored names keep `model`: the `models/` folder, `modelName` in data, `model_method` in workflows.
+Stored names keep `model`: the `models/` folder, `modelName` in data. Workflow steps take either:
+`type: model_method` with `modelIdOrName`, or `type: behavior` with `behavior`.
 
 </v-click>
 
@@ -3956,6 +3958,52 @@ Source: Nick Stinemates on Rawkode Live, [Hands-on Introduction to Swamp Club](h
 
 ---
 hideInToc: true
+routeAlias: refresh-secret
+---
+
+# The token expires every hour. Who gets the next one?
+
+A Google Cloud access token lasts about an hour. `image-check` runs all night. Store the token
+**with the command that gets a new one**:
+
+```bash
+swamp vault put dev-secrets GCP_TOKEN \
+  --refresh-from "gcloud auth print-access-token" --refresh-ttl 50m
+```
+
+When a step reads `GCP_TOKEN` and the value is older than 50 minutes, swamp runs the command and
+saves the new value. The YAML doesn't change.
+
+At 3 a.m. the `gcloud` login has expired too, so the command fails. What does the step get?
+
+<v-click>
+
+**The old token**, and a warning in the log:
+
+```text
+[WRN] vaults: Refresh command failed for "GCP_TOKEN" in vault "dev-secrets". Returning stale value; …
+```
+
+The run fails only if a step uses the old token and gets refused. Keep a step that checks the result.
+
+</v-click>
+
+<!--
+Misconception: a failed refresh stops the run. Swamp returns the stale value on purpose, so a short
+outage of the token command doesn't break a value that may still work.
+
+Tested 2026-12-16 with swamp 20261214.174607.0 on a local_encryption vault, with stand-in commands: a
+1-second TTL and `date +%s` replaced the value on the next read; `false` as the command logged the
+warning and the workflow succeeded with the old value. The names in the warning are changed to match
+the slide. The gcloud example is the manual's ("Auto-Refresh Cloud Credentials") and was not run here.
+
+The command runs on the machine that reads the vault, so `gcloud` must be installed and signed in
+there. `swamp vault inspect dev-secrets GCP_TOKEN` shows the command, TTL and last refresh, never the
+value. `--clear-refresh` removes the command and keeps the value.
+-->
+
+---
+hideInToc: true
 ---
 
 # Can your agent read your secrets?
@@ -5287,6 +5335,57 @@ wrong?": a green run is not a correct run.
 
 ---
 hideInToc: true
+routeAlias: one-at-a-time
+class: compact-table
+---
+
+# Two steps have no `dependsOn`. Do they run at the same time?
+
+Each step calls `nap`, a method that takes 3 seconds. Guess how long each workflow takes:
+
+| Workflow | Step `a` runs | Step `b` runs |
+| --- | --- | --- |
+| `samelock` | `one` → `nap` | `one` → `nap` |
+| `twolock` | `one` → `nap` | `two` → `nap` |
+
+<v-click>
+
+```text
+Completed workflow samelock succeeded in 6.2s
+Completed workflow twolock succeeded in 3.1s
+```
+
+**A behavior runs one method at a time.** Swamp locks the behavior definition while a method runs, so
+the second step on `one` waits for the first. Steps on different definitions run together.
+
+</v-click>
+
+<v-click>
+
+| You want | Do this |
+| --- | --- |
+| A few things at once | One behavior definition per thing |
+| Many things at once | One method that handles the whole list itself |
+
+</v-click>
+
+<!--
+Misconception: steps without dependsOn always run in parallel. They start together, but steps on the
+same definition queue for its lock.
+
+Tested 2026-12-16 with swamp 20261214.174607.0: a @training/slow type whose nap method waits 3
+seconds, with definitions `one` and `two`. Methods marked `kind: "read"` were not tested.
+
+The swamp manual's "Reuse a Behavior with the Factory Pattern" says one definition called with
+different instanceName inputs avoids this wait. It didn't in our test: the manual's setup, with
+`name: ${{ inputs.instanceName }}`, also took 6.2 s.
+
+The second table is CLAUDE.md rule 6, "Prefer fan-out methods over loops": a single method "acquires
+the lock once and produces all outputs in one execution".
+-->
+
+---
+hideInToc: true
 ---
 
 # The payoff: run the whole thing
@@ -5518,6 +5617,102 @@ Chain them with `dependsOn` so a failure anywhere stops everything after it.
 
 **Your agent writes the code for these four steps. Swamp is what makes the four steps a thing that
 still works next month.**
+
+---
+hideInToc: true
+routeAlias: resume-from
+class: compact-table
+---
+
+# The last step failed. Do you start from the top?
+
+`nightly` downloads, converts, then publishes. `publish` fails, and you fix the cause:
+
+```text
+done convert in 22ms
+failed publish in 28ms
+To retry failed steps:  swamp workflow resume nightly --run 3f1076b5-…
+```
+
+<v-click>
+
+No. Resume the failed run, and the finished steps stay finished:
+
+| Command | Steps that run |
+| --- | --- |
+| `swamp workflow resume nightly --run <id>` | `publish`: the failed step |
+| `swamp workflow resume nightly --from convert` | `convert`, then `publish` |
+| `swamp workflow run nightly` | All three, as a new run |
+
+Use `--from` when an earlier step finished but saved the wrong answer.
+
+</v-click>
+
+<v-click>
+
+To let a **new** run skip finished work, give a step a `guard`. A true guard skips the step.
+
+</v-click>
+
+<!--
+Misconception: a failed workflow has to start again from the top.
+
+Tested 2026-12-16 with swamp 20261214.174607.0. The log lines are trimmed. Resuming prints a note that
+ephemeral data from before the resume is gone: use the workflow or infinite lifetime for data a
+resumed step needs.
+
+The guard tested: `guard: ${{ data.latest("guard-probe", "report") }}`, true once any report exists.
+Trap: "any report exists" stays true, so the step never runs again. To re-run
+when something changes, compare a value instead, such as a checksum. Second run of the guarded step:
+"skipped check (guarded)".
+
+`--from` without `--run` picks the latest failed run. Payoff at 3 a.m.: under swamp serve the same
+command takes --server.
+-->
+
+---
+hideInToc: true
+routeAlias: doctor
+class: compact-table
+---
+
+# Something is broken. Where do you look first?
+
+```bash
+swamp doctor workflows     # exit code 1 if a workflow file is broken
+```
+
+| Command | Checks |
+| --- | --- |
+| `swamp doctor install` | The swamp binary: owner, permissions, auto-update |
+| `swamp doctor audit` | The hook that feeds `swamp audit` |
+| `swamp doctor extensions`, `workflows` | Every file loads |
+| `swamp doctor datastores`, `vaults` | Saved data is readable; sensitive outputs have a vault |
+| `swamp doctor secrets` | Plain-text values in settings marked sensitive |
+
+One definition has `githubToken: ghp_abc123` and `note: ghp_unmarked`. What does
+`swamp doctor secrets` report?
+
+<v-click>
+
+**Only `githubToken`.** The behavior type marks `githubToken` sensitive, and nothing marks `note`.
+A clean result means no *marked* setting leaks. Marking settings is still your job.
+
+</v-click>
+
+<!--
+Misconception: a secrets scan looks for things shaped like secrets. `swamp doctor secrets` compares the
+definitions with each type's sensitive marks; it doesn't search for token patterns. Use a git secret
+scanner for those.
+
+Tested 2026-12-16 with swamp 20261214.174607.0. Swamp refuses a literal in a marked setting at create
+time, so the test edited the YAML by hand. That run was refused too, and the error points to
+`swamp doctor secrets`. Exit code 1 was checked for `workflows`,
+`extensions` and `secrets`; the others only passed, with nothing broken for them to find.
+
+Good CI steps: doctor workflows, extensions and secrets. See also "What happens if you paste the token
+into the setting?"
+-->
 
 ---
 hideInToc: true
@@ -5886,12 +6081,24 @@ comes back?
 
 <v-click>
 
-- Server down at a scheduled time: that run is skipped. **No catch-up on restart.** A run that
-  was already queued when the server stopped does run on the next start.
-- A run that's still going when the next one is due: the next one is skipped.
-- Edit or add a schedule while the server runs: the server picks up the change without a restart.
+- Server down at a scheduled time: **that run is skipped**, unless the trigger sets `catchUp`.
+- A run already queued when the server stopped does run on the next start.
+- A run still going when the next one is due: the next one is skipped.
+- Edit or add a schedule while the server runs: no restart needed.
 
 </v-click>
+
+<!--
+catchUp goes under trigger, next to schedule (swamp PR #3593, 2026-11-03):
+
+  catchUp: { policy: latest, maxDelay: 6h }
+
+Serve then runs the latest missed time once, if that time is at most maxDelay old. It never replays a
+backlog. Tested 2026-12-16 on swamp 20261214.174607.0 with two every-minute schedules and serve
+stopped for two minutes. Without catchUp, the log said "missed 2 scheduled fire(s) while serve was
+down". With catchUp, the same line ended "catching up the one at ..." and one run completed.
+`swamp workflow schedule list --server <url>` shows the miss as lastMissed.
+-->
 
 ---
 hideInToc: true
@@ -5929,7 +6136,8 @@ liveness probe never ends a drain. The listener stays open until runs drain plus
 --shutdown-listener-grace (1 s), so a client streaming a draining run keeps its events. Queued
 webhook and cron runs record which serve process queued them, so an overlapping restart doesn't run
 them twice. Aborted API runs end interrupted("server_shutdown"); webhook and cron runs end
-cancelled. A scheduled time that passes while serve is down is still skipped.
+cancelled. A scheduled time that passes while serve is down is skipped, unless the workflow sets
+`trigger.catchUp` (see "Start the server").
 
 On Linux, --reuse-port lets the new server start beside the old one on the same port, so the
 port is never closed (the new one opens the port only once startup completes).
@@ -8549,8 +8757,10 @@ list methods always run; a method with no kind is mutating; each transition writ
 the reserved _lifecycle resource (state, previousState, method, runId); the gate runs after the
 behavior lock, before pre-flight checks and before a step goes to a remote worker, and skip-check
 flags don't bypass it. `swamp behavior lifecycle set` repairs a state by hand. An extension can
-attach a lifecycle to a type it doesn't own, selecting definitions by name or tags. Timers and
-triggers are partly built behind SWAMP_EXPERIMENTAL_LIFECYCLE_TIMERS.
+attach a lifecycle to a type it doesn't own, selecting definitions by name or tags. Timers ("in review
+for 72 hours, run escalate") and triggers (a schedule, or another behavior's transition) need no flag
+since 2026-12-15 (swamp PR #4390); they fire only under `swamp serve`. Not tested here: the release
+used for this slide is a day older.
 
 Stack72, swamp Discord 2026-12-12: "Swamp has a built in state machine now! You no longer need to
 hide this behind data commands". 2026-12-13: "this is the stepping stone for a new set of factory
