@@ -8950,14 +8950,67 @@ behavior lock, before pre-flight checks and before a step goes to a remote worke
 flags don't bypass it. `swamp behavior lifecycle set` repairs a state by hand. An extension can
 attach a lifecycle to a type it doesn't own, selecting definitions by name or tags. Timers ("in review
 for 72 hours, run escalate") and triggers (a schedule, or another behavior's transition) need no flag
-since 2026-12-15 (swamp PR #4390); they fire only under `swamp serve`. Not tested here: the release
-used for this slide is a day older.
+since 2026-12-15 (swamp PR #4390); they fire only under `swamp serve`. See the next slide.
 
 Stack72, swamp Discord 2026-12-12: "Swamp has a built in state machine now! You no longer need to
 hide this behind data commands". 2026-12-13: "this is the stepping stone for a new set of factory
 Lego blocks. And for our ops flow going to be very important as we can lock down flows for SOC2
 processes. It's no longer controlled by the agent, it's controlled directly in swamp."
 -->
+
+---
+hideInToc: true
+routeAlias: lifecycle-timers
+class: compact-table
+---
+
+# The change sat in review for 72 hours. Who notices?
+
+Add an `escalated` state and an `escalate` method, then let the lifecycle act by itself:
+
+```ts
+timers:   [{ in: "in_review", after: "72h", run: "escalate" }],
+triggers: [{ on: { transition: { to: "approved" } }, run: "apply" }],
+```
+
+Your laptop has the only copy of swamp, and no server is running. Hour 73: what happens?
+
+<v-click>
+
+**Nothing.** `swamp behavior get` still says `armed`, but only `swamp serve` fires timers and triggers.
+
+| When | What happened in our test, with a 1-minute timer |
+| --- | --- |
+| The server starts, and the timer is overdue | `escalate` ran once, about 30 seconds later |
+| The server is already running | `escalate` ran after 82 seconds, not 60 |
+| Someone runs `approve` | `apply` ran by itself, 2 min 38 s later |
+
+Read the trigger again: **approving now deploys.** The approval is the last human decision.
+
+</v-click>
+
+<!--
+Misconception: a timer in the behavior type runs by itself, wherever the type is. The type only declares
+the timer; the leading `swamp serve` checks every 30 seconds and runs the method.
+
+Tested 2026-12-16 on swamp 20261216.123741.0 (macOS, one serve, no token sign-in): the change type from
+the previous slide plus `escalated`, `escalate: { from: ["in_review"], to: "escalated" }`, and "escalated"
+added to approve's `from`. The test used `after: "1m"`, the shortest allowed, instead of 72h. Escalate
+also ran after a restart with the timer about 18 minutes overdue. A schedule trigger,
+`{ on: { schedule: "* * * * *" }, in: ["escalated"], run: "remind" }`, ran on the minute.
+
+Why `apply` took so long: the swamp skill says a transition made by a person's run is noticed "within
+about five minutes". Don't use a trigger where seconds matter.
+
+From the docs, not tested: a timer runs at most once per entry into its state; a firing that ran and
+failed is not retried (repair with `swamp behavior lifecycle set`); `maxLate: "1d"` skips a firing that
+is too late; missed schedule slots are not caught up; a trigger can watch another behavior type.
+
+To stop them: `swamp serve --no-lifecycle-timers` (tested) or `--no-lifecycle-triggers`. With token sign-in
+both may run methods with no grant, so a team that wants a human to run `apply` should leave the trigger
+out or add a deny grant.
+-->
+
 ---
 hideInToc: true
 routeAlias: freebsd
