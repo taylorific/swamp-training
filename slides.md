@@ -5716,6 +5716,97 @@ into the setting?"
 
 ---
 hideInToc: true
+routeAlias: write-report
+---
+
+# `check` saves numbers. Who writes the sentence?
+
+A **report** is an extension that runs after a method and turns saved data into text:
+
+```ts
+// extensions/reports/size_verdict.ts
+export const report = {
+  name: "@training/size-verdict",
+  description: "Say whether the picture is usable",
+  scope: "method" as const,
+  async execute({ modelType, modelId, dataHandles, dataRepository }) {
+    const { name, version } = dataHandles.find((h) => h.name === "report");
+    const bytes = await dataRepository.getContent(modelType, modelId, name, version);
+    const { path, sizeBytes, bigEnough } = JSON.parse(new TextDecoder().decode(bytes));
+    return {
+      markdown: `**${path}** is ${sizeBytes} bytes: ${bigEnough ? "usable" : "too small"}`,
+      json: { usable: bigEnough },
+    };
+  },
+};
+```
+
+`markdown` is for people. `json` is for scripts and agents. Swamp saves both.
+
+<!--
+Two things share a name here: "report" in dataHandles.find is the data that `check` saves. The swamp
+report is the extension in this file.
+
+Why not put the sentence in the method? The method gathers facts; a report explains facts. One report can
+serve many behaviors, and you can change the wording without touching the method.
+
+`scope: "workflow"` runs once, after all the steps, with every step's status: useful for a run summary.
+
+A method can fail before saving data, and the report still runs. This version would then crash, because
+`find` returns undefined. The tested version checks first:
+  if (!handle) return { markdown: `No report saved: ${context.executionStatus}`, json: { usable: null } };
+-->
+
+---
+hideInToc: true
+routeAlias: report-crash
+class: compact-table
+---
+
+# If a report crashes, does the run fail?
+
+Turn the report on in the definition of `swamp-image`:
+
+```yaml
+reports:
+  require: ["@training/size-verdict"]
+```
+
+```text
+── Report: @training/size-verdict ──────────────────────────
+swamp.png is 3207 bytes: usable
+```
+
+Now the report has a bug and throws an error. `check` itself works. Guess for each:
+
+<v-click>
+
+| You run | What swamp says | Exit |
+| --- | --- | --- |
+| `check` directly | `Failed check on swamp-image` | 1 |
+| A workflow with a `check` step | `Warning Report … failed`, then `succeeded` | 0 |
+
+Either way, `check` ran and its data is saved. So **don't put a safety check in a report**: a
+workflow carries on. Use an `assert` step, which stops the workflow.
+
+</v-click>
+
+<!--
+Misconception: a required report is a gate. `require` means "run this report", not "stop if this report
+fails".
+
+Tested 2026-12-16 with swamp 20261214.174607.0, with a report that only throws. After the direct run
+failed, a new version of the data was there. In the workflow, the step after `check` ran too. A report
+that runs fine but says "too small" doesn't fail either run.
+
+A name in `require` that doesn't exist also makes the direct run exit 1: "Required report not found".
+
+Read a saved report again: swamp report get @training/size-verdict --behavior swamp-image
+Add --json for the `json` half. `--skip-reports` skips all reports for one run.
+-->
+
+---
+hideInToc: true
 routeAlias: workflow-size
 ---
 
@@ -5750,6 +5841,59 @@ haiku, aka extremely cheap models) to do that."
 A wrapper calling a part appears later: web-fleet calls web-node once per host, in "Bringing Your
 Config Management". The cheap-model point returns in "Does every task need your most expensive
 model?"
+-->
+
+---
+hideInToc: true
+routeAlias: workflow-guidance
+---
+
+# How does an agent know when to use your workflow?
+
+Write that down in the workflow file, under `guidance`:
+
+```yaml
+name: publish-picture
+guidance:
+  description: Use when someone asks to publish, update or replace the website picture.
+  body: |
+    - Ask for a change ticket, in the form CHG-1234, and pass it as `ticket`.
+    - Never run this workflow without a ticket.
+```
+
+`swamp workflow search` shows agents the description. `swamp workflow get` shows the body.
+
+Someone runs `swamp workflow run publish-picture` with no ticket. What happens?
+
+<v-click>
+
+**The picture is published.** Guidance is advice for the agent, and swamp doesn't enforce advice. Put the
+rule in `inputs`, and swamp refuses the run:
+
+```yaml
+inputs:
+  properties: { ticket: { type: string, pattern: '^CHG-[0-9]{4}$' } }
+  required: [ticket]
+```
+
+</v-click>
+
+<!--
+Misconception: a rule written in the workflow file is a rule swamp enforces.
+
+Tested 2026-12-16 with swamp 20261214.174607.0; the publish step was only an `echo`. Without `required`,
+the workflow succeeded with no ticket. With the `inputs` above: "ticket is required", and for
+`--input ticket=none`, "ticket must match the pattern ^CHG-[0-9]{4}$". The pattern checks the form
+only; whether the ticket exists needs a step that looks the ticket up. Whether an agent follows the
+guidance was not tested.
+
+Use guidance for what a schema can't say: when the workflow fits, what to ask the person first, what to
+report afterward. Say when to use the workflow, not what the workflow is. The description is one line,
+at most 1,024 characters (aim for 250); the body is markdown, at most 32 KiB. Expressions in guidance are
+never evaluated. Older swamp releases reject a file with `guidance:`, so upgrade everyone first.
+
+Chat apps that use `swamp serve` over MCP are told to look for guidance too (swamp PR #4117,
+2026-12-02). See "Did swamp ever take the MCP server back?"
 -->
 
 ---
