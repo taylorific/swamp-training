@@ -15723,6 +15723,57 @@ in code (a workflow, a stagecraft factory, a lifecycle) and keep the agents for 
 
 ---
 hideInToc: true
+routeAlias: pr-volume
+class: compact-table
+---
+
+# 300 merged PRs in three weeks. What does one person have to get right?
+
+Stack72 merged 300 swamp PRs from 25 November to 15 December 2026. Half were open for about two minutes
+or less. Guess first: is the secret more agents, or something written before the agents start?
+
+<v-click>
+
+**The written brief.** 297 of the 300 PR titles name a Lab issue. Issue #5821, one slice of a larger design:
+
+| Part of the brief | What #5821 says |
+| --- | --- |
+| **Change** | "Build S1 exactly as the design specifies" |
+| **Acceptance** | "Tests for each state class... Each is red-checked" |
+| **Who to ask** | "No existing test line changes without the coordinator's OK" |
+| **Out of scope** | "Serve and MCP (S2); CEL (S3)" |
+
+Then each issue gets its own worktree, and the checks run **before** the PR opens.
+
+More agents come last: a second machine, and a second Claude account for when the first hits its weekly limit.
+
+</v-click>
+
+<!--
+Misconception: volume comes from running more agents. Agents without a clear brief produce more work to
+untangle, not more merged PRs.
+
+Counts: GitHub search, repo swamp-club/swamp, author stack72, merged 2026-11-25 to 2026-12-15, read
+2026-12-16. 300 PRs, about 14 a day, most in one day 33. Median time from open to merge 2.1 minutes. A PR
+count measures activity, not value: 192 of the titles start with "fix".
+
+Brief: swamp-club.com/lab/5821 (2026-12-14). "Red-checked" means the test was seen to fail first.
+
+Worktrees: Stack72, swamp Discord #discussion, 2026-08-21: "I generally have a worktree per issue and let
+it work through... I never really need to clear context because of that worktree per item".
+
+Plans are reviewed adversarially before any code: stack72.dev/the-rearchitecture-your-team-could-never-justify/
+(six agents and an architect agent, eight days). The same post warns that the architect agent is a single
+point of failure: "It works because I catch the architect when it drifts."
+
+Machines and accounts (#discussion): 2026-11-24, limited to 10 - 12 agents until a second machine "just
+doubled that"; 2026-10-25, switches accounts with two shell aliases, `claude` and `claude-backup`;
+2026-12-15, first account at its weekly limit, "second account has 41% left". Cost (#meta, 2026-12-14):
+"I'd be spending $12k a month on tokens" at API prices. Most people don't need a second account.
+-->
+
+---
+hideInToc: true
 routeAlias: agent-mail
 class: compact-table
 ---
@@ -15781,6 +15832,101 @@ Initiative ran NATS JetStream inside its engine (Nick Gerace, 2024-02-15). Adam,
 when remote execution pays off: "when you have a central swamp server cluster that dispatches to
 workers (so you can do central authn/authz)".
 -->
+
+---
+hideInToc: true
+routeAlias: beads
+class: compact-table
+---
+
+# You stop on Friday with six tasks open. Where are they on Monday?
+
+Swamp kept every run. Guess first: does swamp know what you planned to do next?
+
+<v-click>
+
+**Only if somebody wrote the plan down.** Run history says what happened, not what's left.
+
+**Beads** is a task tracker for coding agents, started by Steve Yegge. The command is `bd`:
+
+```bash
+bd ready                                  # tasks nothing is blocking
+bd comments add work-a1b2 "Read Dec 1-2. Next: Dec 3"
+bd defer work-c3d4 --until "next monday"  # hidden until then
+```
+
+| Question on Monday | Ask |
+| --- | --- |
+| What can I start? | `bd ready` |
+| What ran over the weekend, and what did each run save? | `swamp workflow history search`, `swamp data query` |
+
+> it keeps them on track across sessions — maphew, swamp Discord, 29 Nov 2026
+
+</v-click>
+
+<!--
+Misconception: a complete record of past runs is also a to-do list.
+
+Beads: github.com/gastownhall/beads, MIT license, created October 2025, v1.4.0 on 2026-12-10. maphew is
+its second-largest contributor after Yegge. From the README and command reference; `bd` was not run for
+this slide. `bd ready` leaves out claimed, blocked and deferred tasks.
+
+Same-name trap: `bd update <id> --claim` refuses a second person, but `bd` names you from $BEADS_ACTOR,
+git user.name, then $USER. Two of your own sessions look like one person, and both claims succeed. Set
+BEADS_ACTOR differently in each session.
+
+How others handle "what was I doing?" (swamp Discord): archran, 2026-12-04, wraps up sessions at the end
+of the day. jpisgeek, same day: "I typically wake up to an agent, that has parsed all my workstreams and
+gives me a report on whats stuck". mellens, 2026-11-29, recommended beady-eye
+(codeforbreakfast.co/beady-eye), which draws beads as a tree with the agent on each one.
+-->
+
+---
+hideInToc: true
+routeAlias: beads-or-swamp
+class: compact-table
+---
+
+# Beads tracks work. Swamp tracks work. Do you need both?
+
+michaelhedgpeth worried that beads *"feels like it might compete with swamp"* (14 Sep 2026). Guess first:
+where do the two overlap?
+
+<v-click>
+
+On one question: **which one owns the list of tasks?** Pick one.
+
+| | Tasks in beads | Tasks in swamp |
+| --- | --- | --- |
+| **Who does this** | maphew | Sergey: *"just swamp itself"* |
+| **A task is** | A bead: text, links, a status | A behavior with a <Link to="lifecycles" title="lifecycle"/> |
+| **Can a step be skipped?** | An agent can close a bead with the work undone | Swamp refuses a method the state doesn't allow |
+| **Good for** | Loose, changing to-dos across projects | Work that follows the same steps every time |
+
+With both: beads holds the to-do list, swamp does the work, and secrets go in a swamp vault, never in a bead.
+
+</v-click>
+
+<!--
+Misconception: two tools that both say "task" must be rivals, or must be combined. Both setups work. Two
+task lists in one repo don't.
+
+Sources, swamp Discord #discussion: michaelhedgpeth and Sergey 2026-09-14 (Sergey drives instances of an
+issue-lifecycle behavior; "there is state machine and states recorded as it transition"); Adam
+2026-08-14: "swamp can do so much more than something like beads can, because the data isn't a message of
+work being passed. Instead it's typed models with semantics and behavior, and then the data they
+produce is queryable". maphew, #meta 2026-11-29: "I don't know that it fits well with swamp, but so far,
+for me, it doesn't anti fit".
+
+Using both in one repo: beads and swamp each manage a block in AGENTS.md, and the blocks "can step on
+each other a bit" (maphew). github.com/maphew/swamp-beads-starter settles that: "Work items are beads";
+"workflow" means a swamp workflow; swamp's `tasks/` folder holds launch briefs, not to-dos. The
+@maphew/bd extension lets a swamp workflow list, create and close beads. Neither was tested here.
+
+A lifecycle doesn't check that the work is good, only that the steps happened in order. Put the check in
+a method or an `assert` step.
+-->
+
 ---
 hideInToc: true
 class: compact-table
