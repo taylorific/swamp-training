@@ -6960,6 +6960,53 @@ v2 keeps serving), cutover (short write freeze), verify, revert and finish (buck
 
 ---
 hideInToc: true
+routeAlias: soak-test
+class: compact-table
+---
+
+# When is a soak test good enough to ship?
+
+A **soak test** runs a system under steady load for hours, to find what a quick test misses. Stack72's
+ran for 12 hours: two servers and three members, one of them across the US, sending commands nonstop.
+
+About 1 command in 100 failed in the worst hour. Would you ship?
+
+<v-click>
+
+You can't say, unless you chose the limit **before** the test. Stack72's list, posted before the results:
+
+| What has to pass | Result posted |
+| --- | --- |
+| No lost, mismatched or failed saves | All 56,906 saves there exactly once |
+| At least 93% success in every hour | 99.0–99.5% in the worst hour |
+| A new leader within 60 s | Not in the post |
+| No worse than 1.5× the old version (v2) | Not in the post |
+
+> it's way better for this to be correct than rush it out — Stack72, swamp Discord, 2 Dec 2026
+
+</v-click>
+
+<!--
+Misconception: a long test that ends without a crash has passed. A soak test needs limits written down
+first; otherwise any number looks fine afterward.
+
+Source: Stack72, swamp Discord #discussion, 2026-12-02: setup and limits at 7:15 AM, results at 8:39 AM
+("the 12-hour soak passed every target it measures"). The last target also posted, "fast saves and
+catch-up for near and far members", has no number. The results don't give a failover time or a v2
+comparison, so don't tell students those two passed. Failover is measured in separate, shorter runs.
+
+Why some failures are fine: two members sometimes raced to approve the same run, and one was refused.
+bixu: "I'd rather have an approval gate fail closed anyway". Stack72: "it's good that it showed failed!"
+
+What to copy: a baseline beside the new version (Team B ran v2 under the same kind of load), failures
+caused on purpose (in separate runs), realistic data (about 585 MB and 28,000 runs), and a restore from backup at the
+start, middle and end. The restore took about 12 seconds; Stack72 said it was 12 minutes before.
+
+Ask the room: what would your limits be for `image-check` running every 5 minutes for 12 hours?
+-->
+
+---
+hideInToc: true
 routeAlias: bot-link
 class: compact-table
 ---
@@ -10390,8 +10437,22 @@ Advice from the talk:
   unrelated to your app, or the agent over-fits to them.
 - **Adversarial skills:** at minimum testing strategy, security posture and commit standards.
   You probably have more standards than you realize; you just don't apply them consistently.
-  Swamp's own list is `agent-constraints/adversarial-dimensions.md`: eight dimensions.
+- **Read real ones first:** swamp's [constraints](https://github.com/swamp-club/swamp/tree/main/agent-constraints) (what
+  to think about) and [review prompts](https://github.com/swamp-club/swamp/tree/main/verification/review-prompts) (what the reviewer is told).
 - **Test the skills:** a skill is context, and context needs tests (<Link to="skill-tests" title="how swamp tests skills"/>).
+
+<!--
+mess, swamp Discord, 2026-12-02, after watching the Stagecraft and software factory videos: "are those
+adversarial skills Adam mentioned in github?" Stack72: "They are", and linked the two folders on this
+slide: the constraints "we tell the agent to think about when reviewing / coding", and "the actual
+prompts used in the review". The constraints "relate to the different parts of the flow that the
+factory goes through": triage, planning, implementation, verification.
+
+agent-constraints/adversarial-dimensions.md is the list to start from. Checked 2026-12-16: neither
+folder has a file for Adam's accessibility lane, the one that holds the Lighthouse score at 100%.
+
+These files are written for swamp's code base. Copy the shape, and write your own standards.
+-->
 
 ---
 hideInToc: true
