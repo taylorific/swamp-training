@@ -7628,8 +7628,9 @@ Open apps, Serve hub. F fits the whole fleet on the map; the Table view filters 
 auth, TLS, remote-only and "not on the hub's version".
 
 Like every app, it waits as Pending until approved. It asks for federation:read and data:read.
-Each viewer needs read on access:swamp/federation and data read on swamp/serve-member. The
-dashboard needs HTTPS or localhost: over plain HTTP to another host the page is blank.
+Each viewer needs read on access:swamp/federation and data read on swamp/serve-member. Older
+swamp showed a blank dashboard over plain HTTP to any host but localhost: lab #5224, marked shipped
+2026-11-30. Still prefer HTTPS: plain HTTP sends the token in the clear.
 
 Gotcha found while taking these: edge-1 had been disconnected with swamp serve hub forget but not
 removed on the hub, so its rejoin was refused with name_taken ("a live member already has this
@@ -14753,7 +14754,8 @@ first? How would you find out? Guess first.
 
 <v-click>
 
-Not with `swamp audit`: the audit hook logs only `Bash`, and agents open files with the `Read` tool.
+Not with `swamp audit`: the audit hook logs only shell commands (`Bash`, `PowerShell`), and
+agents open files with the `Read` tool.
 The Claude Code transcript records every tool call:
 
 ```bash
@@ -14780,13 +14782,19 @@ that the agent opens the guide in a real session.
 
 Source: the swamp Discord, 2026-11-20. kimberlyg: her agent "only read the first part of the .md
 in the swamp skill...and nothing else", then built things swamp already provides and broke its
-patterns; she wrote it up as lab issue 4982. Stack72: "we use progressive reveal for skills so
+patterns; she wrote it up as lab issue 4982 (not found when checked on 2026-12-16, so don't send
+people there). Stack72: "we use progressive reveal for skills so
 the frontmatter is just a router", with evals for triggers and content. kimberlyg's framing:
 Sven wants theoretical rigor (the principles, to tell a bug from a design choice); she needs
 procedural rigor ("a systematic way to ensure that agents acquire the relevant knowledge, reason
 from it, and verify their work against it"). Her workaround: a graphify knowledge graph of her
 clone of the swamp repo, which her agents read first. A graph of the source shows how swamp's
 code works, not how swamp is meant to be used, and goes stale with each release.
+
+Swamp's side: on 2026-11-29 Stack72 reported trimming waste from the shipped SKILL.md: read turns
+30 → 20 and cost 24% lower over 10 runs per task, every answer correct (see "Your agent ignores
+AGENTS.md"). That measures efficiency. Whether your agent opened the right guide is still yours to
+check.
 
 The output is real, from this course's own session on 2026-11-23, which built the Image Board app;
 the long grep commands are shortened to fit.
