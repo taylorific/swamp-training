@@ -7628,8 +7628,9 @@ Open apps, Serve hub. F fits the whole fleet on the map; the Table view filters 
 auth, TLS, remote-only and "not on the hub's version".
 
 Like every app, it waits as Pending until approved. It asks for federation:read and data:read.
-Each viewer needs read on access:swamp/federation and data read on swamp/serve-member. The
-dashboard needs HTTPS or localhost: over plain HTTP to another host the page is blank.
+Each viewer needs read on access:swamp/federation and data read on swamp/serve-member. Older
+swamp showed a blank dashboard over plain HTTP to any host but localhost: lab #5224, marked shipped
+2026-11-30. Still prefer HTTPS: plain HTTP sends the token in the clear.
 
 Gotcha found while taking these: edge-1 had been disconnected with swamp serve hub forget but not
 removed on the hub, so its rejoin was refused with name_taken ("a live member already has this
@@ -8488,7 +8489,8 @@ keeb 2026-12-10, on a conference talk praising wrapping things in skills: good "
 [experimenting] and just want it to work". keeb 2026-12-08: "Determinism where it matters, the
 magic black box where it doesn't." keeb 2026-11-22: be explicit: "build me a swamp extension to
 do x, use swamp to do y".
-See also "Did your agent read the guide, or only the router?" (kimberlyg's lab #4982).
+See also "Did your agent read the guide, or only the router?" (kimberlyg's lab #4982), and "What did
+swamp's own instructions cost the agent?" for what Stack72 changed.
 -->
 
 ---
@@ -14753,7 +14755,8 @@ first? How would you find out? Guess first.
 
 <v-click>
 
-Not with `swamp audit`: the audit hook logs only `Bash`, and agents open files with the `Read` tool.
+Not with `swamp audit`: the audit hook logs only shell commands (`Bash`, `PowerShell`), and
+agents open files with the `Read` tool.
 The Claude Code transcript records every tool call:
 
 ```bash
@@ -14780,13 +14783,17 @@ that the agent opens the guide in a real session.
 
 Source: the swamp Discord, 2026-11-20. kimberlyg: her agent "only read the first part of the .md
 in the swamp skill...and nothing else", then built things swamp already provides and broke its
-patterns; she wrote it up as lab issue 4982. Stack72: "we use progressive reveal for skills so
+patterns; she wrote it up as lab issue 4982 (not found when checked on 2026-12-16; it may be
+hidden or deleted, so don't send people there). Stack72: "we use progressive reveal for skills so
 the frontmatter is just a router", with evals for triggers and content. kimberlyg's framing:
 Sven wants theoretical rigor (the principles, to tell a bug from a design choice); she needs
 procedural rigor ("a systematic way to ensure that agents acquire the relevant knowledge, reason
 from it, and verify their work against it"). Her workaround: a graphify knowledge graph of her
 clone of the swamp repo, which her agents read first. A graph of the source shows how swamp's
 code works, not how swamp is meant to be used, and goes stale with each release.
+
+Swamp's side is the next slide: Stack72 cut wasted turns from the shipped skill. That work measures
+efficiency. Whether your agent opened the right guide is still yours to check.
 
 The output is real, from this course's own session on 2026-11-23, which built the Image Board app;
 the long grep commands are shortened to fit.
@@ -14796,6 +14803,67 @@ swamp binary instead. After swamp update, start a new session so the agent loads
 <repo-path> is the repo's absolute path with / replaced by -.
 -->
 
+---
+hideInToc: true
+routeAlias: skill-turns
+class: compact-table
+---
+
+# What did swamp's own instructions cost the agent?
+
+You ask for data that a behavior in your repo already fetches. The agent loads the swamp skill.
+Guess first: which steps does the agent take that it doesn't need?
+
+<v-click>
+
+| What agents did | Why | What swamp says now |
+| --- | --- | --- |
+| `swamp help` before every run | “Do not guess flags from memory” | Only for a flag the skill doesn't show, or a rejected command |
+| `swamp extension search` first | “Search before you build” | Search to **build**; run what the repo already has |
+| `data query` after the run | `head` cut the run's output short | The result is already in the run's JSON |
+
+</v-click>
+
+<v-click>
+
+```bash
+swamp behavior list swamp-image --json         # methods and arguments
+swamp behavior run swamp-image check --json | jq '.dataArtifacts[].attributes'
+```
+
+On Sonnet 5.5, four read tasks went from **30 turns to 20** in total, and cost fell **24%**. All 40 answers stayed correct.
+For a repo you already have, run `swamp repo upgrade` to get the new `CLAUDE.md` rules.
+
+</v-click>
+
+<!--
+Misconception: a careful instruction is free. "Always check the help first" sounds safe, but the
+agent pays for that check on every task.
+
+Source: swamp PR #4051 (Stack72, merged 2026-11-30 UTC, for lab #4890), announced on Discord
+2026-11-29. Main against the branch, 10 runs per task (5 on Opus), four read tasks:
+Sonnet 5.5: turns 30 → 20 (-33%), cost -24%, correct 40/40 → 40/40.
+Haiku 5.5: 26 → 20.5 (-21%), cost -16%, correct 36/40 → 40/40.
+Opus 5.5: 28 → 18 (-36%), cost -12%, correct 20/20 → 20/20.
+Turns are the total of the four tasks, not turns per task.
+
+How he found the waste: lab #4890 reported that reads through swamp cost 1.7-1.9x a direct MCP server
+or CLI, mostly in extra turns. A controlled experiment traced the turns to these lookups. The
+repeatable version is `deno run eval-skill-efficiency` in the swamp repo: real `claude -p` sessions,
+each in a fresh repo with fixed ticket data; every tool call labelled (help, discovery, extension
+search, execute, retrieve); old instructions, new instructions and a plain CLI run in the same batch.
+A default batch is 154 sessions and costs about $10 (contributing/skills-pipeline.md).
+
+A guardrail task checked that agents still search for a community extension before building one.
+Cost falls less than turns because the first load of the system prompt and skill costs the same
+either way. Swamp still costs more than a direct CLI for these reads: 1.92x on Sonnet, was 2.53x.
+
+Good story if asked: in the follow-up, PR #4057, linking agents to a 57 KB examples file cut turns but
+raised cost 45%, because agents read the whole file. A short inline skeleton replaced the link.
+
+Both commands tested 2026-12-16 with swamp 20261214.174607.0. The numbers are Stack72's, not ours.
+For your own skills: measure turns, cost and correct answers before and after each edit.
+-->
 
 ---
 hideInToc: true
