@@ -4960,6 +4960,59 @@ Row 2: see "How do the three kinds connect?".
 
 ---
 hideInToc: true
+routeAlias: shared-monorepo-edits
+class: compact-table
+---
+
+# Alice runs code she hasn't committed. What does Bob see?
+
+One monorepo with a `swamp-extensions/` folder. Alice and Bob each have their own clone, and both use
+one shared datastore. Guess first: do Alice's local edits reach Bob?
+
+<v-click>
+
+| Step | Bob's clone reads |
+| --- | --- |
+| Alice runs the committed code | 20 |
+| Alice edits the extension and runs it, with no commit | **1000** |
+| Bob runs the code in his own clone | 20, as a new version |
+
+**The code stays with Alice. Her results don't.** Git separates code; only a separate datastore separates
+data. While you edit, use your own:
+
+```bash
+export SWAMP_DATASTORE=filesystem:$HOME/swamp-dev
+```
+
+Then run the shared work from merged code, such as a `swamp serve` on `main`.
+
+</v-click>
+
+<!--
+Misconception: a separate clone, branch or worktree isolates everything. It isolates the code.
+
+Run on swamp 20261216.123741.0 (2026-12-17): two clones, one shared v3 filesystem datastore. Swamp gave no
+warning. A git worktree also wrote to the shared datastore. With SWAMP_DATASTORE set, Alice's run stayed
+out of the shared data.
+
+How to spot it afterwards: `swamp behavior output get <id> --json` has a `bundleFingerprint`, a hash of the
+code that ran. Alice's edited run had a different one, while the type version and definition hash were
+the same.
+
+SWAMP_DATASTORE separates data only. A method that changes a real system still changes that system.
+
+Day to day: everyone works in the same folder, each in their own clone, with branches and PRs. Run swamp
+from that folder; from the monorepo root swamp says "Not a swamp repository" without `--repo-dir`.
+`.swamp/` and `.swamp-sources.yaml` are gitignored.
+
+Several people writing at once need team mode: a shared v3 folder takes one writer at a time. The manual
+says team-mode members still run behaviors in their own checkout and send the writes through serve, so
+expect the same trap there (not tested). Manual: swamp-club.com/manual/how-to/collaborate and
+swamp-club.com/manual/how-to/swamp-serve/set-up-team-mode
+-->
+
+---
+hideInToc: true
 ---
 
 # Your turn: plan where `@acme/viu-install` lives
