@@ -9916,6 +9916,53 @@ the code; UAT only sees the artifact, so UAT doesn't move.
 
 ---
 hideInToc: true
+routeAlias: separate-uat
+class: compact-table
+---
+
+# Why keep UAT apart, like an old QA team?
+
+QA teams were kept apart from developers for fresh eyes. Swamp keeps its UAT in a separate, private
+repo. Guess first: is the reason the same?
+
+<v-click>
+
+No. Same wall, new job:
+
+| | Old QA team | swamp-uat |
+| --- | --- | --- |
+| **The risk** | The developer misses what they didn't think of | The agent changes the test instead of the code |
+| **The fix** | Fresh eyes | Tests out of the agent's reach |
+
+A test expects `vault get` to return `"s3cret"`; the new code returns nothing. A person fixes
+the code. An agent told "make the tests pass" may change the test to expect nothing: all green,
+and the bug ships.
+
+> Tests are more accurate than the code under test. … Never weaken, relax, or update a test to
+> match current swamp behavior unless the user explicitly asks. — swamp-uat CLAUDE.md
+
+**The irony:** the industry dropped separate QA to ship faster. Agents ship faster still, and
+bring the separation back: the tests are the one thing they mustn't be able to rewrite.
+
+</v-click>
+
+<!--
+Misconception: separating testers from developers is an old habit about human blind spots, which
+agents make obsolete. The separation returns for a new reason: the agent can edit any test it
+reaches, and "make the tests pass" invites it to.
+
+Second irony: what makes agents good coders (eager, tireless, whatever it takes to reach the goal)
+makes them bad owners of their own tests, because "whatever it takes" includes editing the test.
+
+Source: swamp Discord, 5 Mar 2026. bixu: "agent + swamp is too willing to just update unit tests if
+they don't pass." Adam: "this is one reason we separate UAT ... where it's in a literal different
+repository ... the test coverage it can change is great for its own guidance, but the UAT keeps the
+stable invariant stable." The CLAUDE.md rule was quoted by Paul Stack on 3 Mar and 16 Jun.
+The vault example is illustrative, not a real swamp bug.
+-->
+
+---
+hideInToc: true
 routeAlias: which-tests
 class: compact-table
 ---
