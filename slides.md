@@ -15749,6 +15749,147 @@ both?".
 
 ---
 hideInToc: true
+routeAlias: lifecycle-history
+class: compact-table
+---
+
+# Was issue-lifecycle designed up front?
+
+It has more than 20 methods and a dozen phases. Guess first: did the swamp team plan all of that
+before writing it?
+
+<v-click>
+
+**No. It grew one fix at a time,** over 95 commits, most by Paul Stack:
+
+| When | Where the process lived | Examples |
+| --- | --- | --- |
+| **Jan 28 – Mar 22** | GitHub Actions and slash commands | A failed AI review blocks the merge; `/plan` writes a plan; an adversarial review joins CI; `/plan` becomes `/triage` |
+| **Mar 25** | A swamp behavior, `@si/issue-lifecycle` | Each phase change is saved as data and posted to the issue |
+| **Apr – Aug** | `@swamp/issue-lifecycle`, published | Moves from GitHub to the Lab; reviews of plan and code; checks run before the PR |
+| **Sep – Nov** | The same, with more people | Seth Falcon and Zachary Hamm fix deadlocks, reopen plans, watch PRs |
+
+**Instructions became software:** a CI job, then a command, then a behavior that swamp enforces.
+
+</v-click>
+
+<!--
+Misconception: a process like this is designed whole, then built. Adam (Discord, 2026-08-14): it is "the
+result of us tweaking our own process (both human and technical)". Stack72 (2026-08-21): "I started ours
+small and continued evolving."
+
+Read from git history on 2026-12-18: swamp-club/swamp (66 commits touching the behavior or its skill)
+and swamp-club/swamp-extensions (29 commits under issue-lifecycle/). PR numbers below are in
+swamp-club/swamp unless marked. Only commit titles and PR descriptions were read, not the code.
+
+Row 1: #6 and #9 (Jan 28, an AI code review in CI on swamp's first day); #27 (Jan 29, "Block PR Merges
+on Review Failings"); #111 (Feb 2, a maintainer comments /plan and Claude posts a plan, updated in
+place on feedback); #377 (Feb 18, triage of community issues); #588 (Mar 3, "a devil's advocate"
+review that blocks only on critical or high findings); #783 and #787 (Mar 19-20, fixes to a process
+the team called "The Machine"); #816 (Mar 22, /triage traces a bug to its root cause before planning).
+Row 2: #858 (Mar 25): created, then implementing, ci_review, done; "Two human-controlled iteration
+loops": the plan loop and the fix loop. Every state change posts a comment and swaps a lifecycle label.
+Row 3: #1139 (Apr 8) deleted 387 lines of GitHub CLI wrapper and reads Lab issues directly. Published
+from swamp-extensions #52 (Apr 7); swamp-extensions #101 (Apr 23) moved that repo onto it. Stack72's
+post "The Lifecycle of a Swamp Issue" (stack72.dev) is from Apr 8.
+Row 4: #2530 (Sep 21, two ordering deadlocks), #3151 and #3621 (next slides).
+Garfield doesn't appear anywhere in the history.
+-->
+
+---
+hideInToc: true
+routeAlias: lifecycle-fixes-plan
+class: compact-table
+---
+
+# What did each new step fix? Planning
+
+Each step closed a gap the team found while using it. Guess first: what gap did **adversarial plan
+review** close?
+
+<v-click>
+
+| Added | The step | The problem it fixed |
+| --- | --- | --- |
+| Mar 26 | **Adversarial plan review** before approval | A plan could be approved before anyone tried to break it. Now a serious finding blocks `approve` |
+| Mar 31 | The review **traces existing code paths** | A review missed that a new scheduler bypassed the shared code every other caller used |
+| Apr 4 | `implement` is called **before** coding | The Lab didn't know coding had started until a PR appeared |
+| Jun 11 | The skill forbids `gh` for issue data | The agent fetched issues with the GitHub CLI instead of through swamp |
+| Oct 15 | `iterate` can **reopen an approved plan** | Nothing could send an approved plan back, except starting over |
+
+The fix for each was a rule in swamp's code, or a sharper instruction in the skill.
+
+</v-click>
+
+<!--
+Misconception: an AI review loop either works or it doesn't. These steps each came from one observed
+failure, and most of them made the rule software, not a longer prompt.
+
+Sources, all swamp-club/swamp PR descriptions:
+- #877 (2026-03-26): the review challenges the plan on six dimensions (architecture, scope, risk,
+  testing, complexity, correctness) and checks its claims against the code; critical and high findings
+  block approval through the adversarial-review-clear check, medium and low are warnings.
+- #1019 (2026-03-31): "the adversarial review missed that ScheduledExecutionService was creating a
+  divergent workflow execution path". Paul chose a general principle over "a brittle divergence check...
+  a growing reactive checklist".
+- #1087 (2026-04-04): "Previously implement was only called after PR creation, leaving a gap where
+  swamp-club didn't know coding had begun."
+- #1565 (2026-06-11): an instruction fix, not code: the skill shows the right swamp command first and a
+  rule bans gh for fetching issues.
+- #3151 (2026-10-15, Zachary Hamm): a reopened plan must pass a fresh adversarial review before approve.
+-->
+
+---
+hideInToc: true
+routeAlias: lifecycle-fixes-code
+class: compact-table
+---
+
+# What did each new step fix? Code and PR
+
+Guess first: if tests pass, what can still be wrong with an agent's code?
+
+<v-click>
+
+**The code can pass and still not be what was approved.** The steps added for that and for the PR:
+
+| Added | The step | The problem it fixed |
+| --- | --- | --- |
+| Jun 29 | **Conformance review**: code against the approved plan | Code could drift from the plan. Each difference now needs a written reason |
+| Aug 22 | **Verify before the PR**, then post an **attestation** | Checks ran in CI after the PR opened. Now the agent fixes until they pass, and CI checks the record |
+| Aug 31 | `fast_forward` | Small work with no issue couldn't go through verification |
+| Nov 4 | `watch_pr` | A merged PR left the issue open; a conflict sat unnoticed |
+| Nov 8 | Conformance review **moved last** | Code changed while fixing failed checks reached the PR without being compared to the plan |
+
+</v-click>
+
+<!--
+Misconception: passing tests means the work is done. Tests check that the code works, not that it is the
+change the person approved.
+
+Words: a conformance review compares the finished code with the approved plan; differences are allowed
+but must be justified. An attestation is a signed-off record of which checks passed on which commit,
+posted to the Lab issue; once posted, it can't be amended (#2258).
+
+Sources, swamp-club/swamp PR descriptions:
+- #1705 (2026-06-29): "Deviations from the plan are expected — they just need a documented
+  justification"; both link_pr and complete are blocked until the check passes, "so there is no escape
+  hatch".
+- #2212 (2026-08-22): lint, format, tests, compile and agent reviews run before the PR; "The agent
+  iterates — fixing failures and re-verifying — until all steps pass"; "CI validates the attestation
+  instead of re-running checks". swamp-extensions #319 (2026-09-25) replaced build CI there the same way.
+- #2325 (2026-08-31): fast_forward records the earlier phases at once for work already done, so it
+  can be verified.
+- #3621 (2026-11-04, Zachary Hamm): "an auto-merged PR left the swamp-club issue in_progress, and a PR
+  with a merge conflict sat there with nobody told".
+- #3668 (2026-11-08): "The issue lifecycle ran the code conformance review before verification, so code
+  changed during the verification loop reached a PR without ever being compared to the plan." The
+  order is now plan, adversarial review, approve, implement, verify, conformance review of the verified
+  commit, justify deviations, attestation, PR.
+-->
+
+---
+hideInToc: true
 routeAlias: async-feedback
 ---
 
