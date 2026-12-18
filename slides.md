@@ -15698,6 +15698,57 @@ issue. Compare the gate-or-steer slide: the phase rules are software; "ask the h
 
 ---
 hideInToc: true
+routeAlias: lifecycle-vs-garfield
+class: compact-table
+---
+
+# Was issue-lifecycle copied from Garfield?
+
+Garfield is David Cramer's code-review skill: an AI coordinator sends AI reviewers round a
+review, fix and verify loop. DMC asked Adam whether issue-lifecycle was *"inspired by Garfield
+style flows"*. Guess first: what's the difference between them?
+
+<v-click>
+
+Adam: issue-lifecycle *"is the result of us tweaking our own process"*. The difference is **who runs the process**:
+
+| | Garfield | issue-lifecycle |
+| --- | --- | --- |
+| **Who decides the next step** | An AI coordinator | Swamp's code |
+| **Can a step be skipped?** | Only the instructions forbid it | Swamp refuses the method |
+| **Where the results go** | The agents' conversations | Versioned data you can query |
+
+Both review. One has an AI in charge; the other has a process in charge, and calls an AI for each judgment.
+When Adam rebuilt Garfield that way, one review took 3 agents instead of 23.
+
+</v-click>
+
+<!--
+Misconception: any multi-step AI review loop is the same idea. The question is what enforces the
+loop: a coordinator agent following instructions, or software that refuses steps out of order.
+
+Source: swamp Discord #discussion, 2026-08-14. DMC: "How did yall land on issue-lifecycle? Was it an
+independent discovery or was it inspired by Garfield style flows? Or some other inspiration? I've seen
+people at work experiment with things like beads for getting agents to get large refactors done for
+example?" Adam: "when we started we decided we were going to be "absolute AI maximalists" - and issue
+lifecycle is the result of us tweaking our own process (both human and technical)".
+
+Garfield: David Cramer (Sentry) wrote the skill and a post about spending over $10,000 on tokens in a
+week. Adam's description in "A Practical Guide to Reducing Token Spend" (adamhjk.com): a coordinator
+agent dispatches rounds of reviewer sub-agents, adjudicates their findings, then runs a final check of
+tests, formatting and lint. "It's using 100% of the possible intelligence to solve every part of the
+problem, even those that computers have been great at doing reliably since they were invented."
+
+The last line compares Garfield with Adam's swamp version of Garfield, not with issue-lifecycle itself,
+which is a different process (a whole issue, not one review). See "A factory adds reviews to every
+change. Why does it spend fewer tokens?" for the numbers.
+
+Beads, which DMC also mentioned, is a task list: see "Beads tracks work. Swamp tracks work. Do you need
+both?".
+-->
+
+---
+hideInToc: true
 routeAlias: async-feedback
 ---
 
