@@ -10109,6 +10109,56 @@ The first two come from the talk; the rest is standard acceptance-testing practi
 
 ---
 hideInToc: true
+routeAlias: uat-history
+class: compact-table
+---
+
+# How did swamp's UAT grow?
+
+Swamp's UAT runs in its own repo, against the built binary. Where did its rules come from?
+
+<v-click>
+
+From failures, one at a time:
+
+| When | What went wrong | What changed |
+| --- | --- | --- |
+| Apr | A vault bug passed all 4,159 unit tests | UAT caught the bug in 3 min; each escaped bug becomes a case |
+| Jun | A feature shipped with zero UAT; UAT then found 9 bugs | No feature is done without UAT |
+| Jul | About 22 test files ran in no CI job | A guard test fails on any test that runs nowhere |
+| Sep | A flaky test could pass on a retry | No retries; a scheduled run hunts flakes |
+| Oct | Two failures were red on every release, blocking nothing | A red test must block something |
+
+The rule since March: the agent may change unit tests, never the UAT.
+
+</v-click>
+
+<!--
+Misconception: a test suite is designed once. Swamp's UAT had a plan (Paul Stack, Discord, 16 Feb)
+and a layout (26 Feb: unit, contract, architecture and property tests in the swamp repo; user
+journeys and adversarial security tests in a separate repo against the built binary). Most of the
+rules after that answer a failure.
+
+Sources:
+- Apr: PR #1089 (vaults, 6 Apr), also #1145 (silent data loss, 4,236 unit tests passing) and
+  #1197; Paul Stack, "The Gate Between Our Agent Code and Our Users", 21 Apr 2026.
+- Jun: Lab #555 and #560, fixed in PR #1515 (pass rate 60/84 to 83/84).
+- Jul: Lab #1059, the first phase of the UAT coverage plan; one stale test "sat green asserting a
+  retired contract".
+- Aug (not on the slide): PR #2231 moved UAT-shaped tests out of the swamp repo and fixed flake
+  sources; 267 integration tests in about 7 s. swamp-uat then ran about 1,130 tests.
+- Jun row is giga-swamp.
+- Sep: PR #2568, flaky-test detection every 6 hours; verify-build keeps no --retry.
+- Oct: Lab #3654, "Neither blocks a release, so stable kept shipping."
+- The rule: the swamp-uat CLAUDE.md, "Tests are more accurate than the code under test", quoted by
+  Paul Stack in Discord on 3 Mar and 16 Jun.
+
+swamp-uat is private, so its history comes from Lab issues, Discord and the blog. Merge to stable
+takes about 20 minutes (Paul Stack, 5 Nov). The full write-up is the UAT playbook doc.
+-->
+
+---
+hideInToc: true
 ---
 
 # UAT in swamp: a stage that runs a workflow
