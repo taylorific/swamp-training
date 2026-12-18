@@ -10787,6 +10787,57 @@ Error: Pre-flight checks failed for "my-factory" → advance:
 
 ---
 hideInToc: true
+routeAlias: ai-review-in-ci
+class: compact-table
+---
+
+# How did swamp first get Claude to review every PR?
+
+Every swamp PR got a Claude review in CI from week one. What made the review a gate?
+
+<v-click>
+
+One CI job after the tests (PR #4, 28 January 2026):
+
+```yaml
+- uses: anthropics/claude-code-action@v1
+  with:
+    prompt: |    # what to check; sort findings into blocking and suggestions
+    claude_args: |
+      --allowedTools Bash(gh pr view:*),Bash(gh pr diff:*),Bash(gh pr review:*)
+```
+
+| PR | Change | Why |
+| --- | --- | --- |
+| **#27** | `--request-changes` + branch protection | A comment can be ignored; a blocking review stops the merge |
+| #55 | A new push cancels the running review | A stale review posted on old code |
+| #588 | An adversarial reviewer, blocking on critical/high | A friendly reviewer misses what a skeptic finds |
+| #2212 | Reviews move before the PR; CI checks the attestation | Fix where the agent has the context |
+
+</v-click>
+
+<!--
+Misconception: an AI that posts a review comment is a review. Until #27 (29 January) Claude's
+review was a PR comment, so nothing stopped a merge. The answer to the guess is #27: a formal
+review plus branch protection.
+
+Day one also needed three fixes: #6 passed the API key as the action's anthropic_api_key input,
+#9 set the model (Opus 4.5), and #10 gave Claude the repo and PR number in the prompt so it could
+post. --allowedTools is the containment: Claude can read the PR and post a review, nothing else.
+Later: #89 (31 Jan) reads CLAUDE.md first and uses the ddd skill, and hides experiments/;
+#106 (2 Feb) skips draft PRs; #673 (10 Mar) stops auto-merge racing the adversarial review.
+
+Today's ci.yml (swamp-club/swamp c66f0828) has no general review job: validate-attestation,
+the adversarial review (core changes only), a CI security review (workflow changes) and a review
+integrity check when CLAUDE.md, review prompts or verification scripts change. #2212 to #2258
+landed 22 to 26 August.
+
+Source: git history of .github/workflows/ci.yml in swamp-club/swamp, read 2026-12-17. Read, not run.
+To copy the first stage: /install-github-app in Claude Code sets up the action and the secret.
+-->
+
+---
+hideInToc: true
 routeAlias: fresh-reviewer
 class: compact-table
 ---
