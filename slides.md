@@ -11212,6 +11212,62 @@ per-stage durations, loop exhaustion, human touches and approval waits from the 
 
 ---
 hideInToc: true
+routeAlias: spine-out-of-agent
+class: compact-table
+---
+
+# A factory adds reviews to every change. Why does it spend fewer tokens?
+
+A factory runs every check on every change, even a one-line fix. Guess first: does that cost more
+tokens than letting one agent handle the job, or fewer?
+
+<v-click>
+
+**Fewer.** Adam Jacob moved a code-review skill's process out of the agent and into a swamp workflow:
+
+| Same reviews, same results | Skill run by an agent | Swamp workflow |
+| --- | --- | --- |
+| Tokens | 4.6 million | **0.5 million** (about 8x fewer) |
+| Agents | 23 | **3** |
+| Time | 12.8 minutes | **6.6 minutes** |
+
+- **The order of the steps** is code, not something an agent rereads and works out each time.
+- **Each agent gets one narrow job**, and only the information that job needs.
+- **Each result is saved as data**, so the next agent reads it instead of rediscovering it.
+
+Adam: *"yes, but you still have to do the work"*. You still have to write the workflow.
+
+</v-click>
+
+<!--
+Misconception: more checks always cost more tokens. Per change, a factory can do more work than a
+small patch needs. Overall it costs less, because the expensive part was never the checks: it was an
+agent coordinating other agents.
+
+Source: Adam Jacob, "A Practical Guide to Reducing Token Spend", adamhjk.com/blog/a-practical-guide-to-reducing-token-spend/
+The skill was David Cramer's Garfield, a review-fix-verify loop, run in Codex. Benchmark case
+contained-dry-run: 4,639,565 tokens, 23 agents, 12.8 min, against 506,484 tokens, 3 agents, 6.6 min;
+both passed. Adam: "the vast majority of the savings was simply in removing the tax of the coordinator".
+In a harder case (payment-idempotency) both versions failed: 12.3M tokens against 1.6M.
+
+Adam's summary on the swamp Discord, #discussion, 2026-08-14: "You can see some real token reduction by
+moving the 'spine' of your process out of the agent, and having sub-agents be much more targeted...
+factories provide real defense in depth - so they might do more work than a given patch needs... overall
+we've seen our token usage be way smaller than folks who are using these tools without factories (Most
+likely because sub agents rediscover everything from scratch)... So you can tweak how things are chained
+together, what evidence they write, what tools are enabled, etc. So my tldr is 'yes, but you still have
+to do the work'".
+
+In plain words: the "spine" is the order of steps. In a skill, an agent holds it and pays tokens to
+reread and reason about it. In a workflow, swamp's code runs it for free and calls an agent only for
+judgment. "What evidence they write" is what each step saves for later steps; "what tools are enabled"
+is what each agent may use, such as read-only for a reviewer.
+
+The next slide shows where a factory's tokens do go: in bmonty's, plan review.
+-->
+
+---
+hideInToc: true
 routeAlias: stagecraft-insights
 ---
 
