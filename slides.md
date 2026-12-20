@@ -4165,6 +4165,17 @@ export const behavior = {
 Renaming the type changes which code existing definitions point at: update `type:` in each definition's
 YAML file under `models/` too.
 
+<!--
+whoami also checks the sign-in proof swamp-club signed for you. Since swamp 20261205 (swamp PR
+#4164, swamp-club#5396) swamp-club signs each proof twice, with Ed25519 and with ML-DSA-65, a
+post-quantum signature, and whoami prints "Post-quantum signature: verified". Only the Ed25519
+signature decides whether a command may run; requiring ML-DSA-65 is planned (swamp-club#5398).
+Stack72 on Discord, 2026-12-03: "I am currently changing the swamp cli to allow us to use
+ML-DSA-65 in the whoami signing proofs for API Keys". Two days earlier, swamp PR #4137
+(swamp-club#5371) made the CLI trust only signing keys built into the binary, so a key cached in
+the config folder can no longer vouch for a forged proof. Checked with swamp 20261216.
+-->
+
 ---
 hideInToc: true
 ---
@@ -16764,6 +16775,51 @@ Sources: workflows.md "Workflow Runs" (identical inputs "should give the same ru
 "Guard", "Retry Failed Steps"; enablers/input-pinning.md; behaviors.md "Write Atomicity" and
 "Pre-flight Checks" (checks run before every mutating method). "Works all the time" means
 failures are contained, recorded and resumable, not that failures don't happen.
+-->
+
+---
+hideInToc: true
+routeAlias: tax-not-vibes
+class: compact-table
+---
+
+# Should an agent work out your sales tax?
+
+keeb (3 Dec) connected swamp-club's tax provider to Stripe, so each subscription pays the right tax
+in each state. Before swamp, *"an absolute pain in the ass."* With an agent and swamp, *"fully
+tested end to end with an implementation in less than an hour."* Guess first: where does the agent
+stop?
+
+<v-click>
+
+| The agent | swamp |
+| --- | --- |
+| Writes the behaviors that call Stripe and the tax provider | Runs the same code every time; no LLM on the path |
+| Writes the tests | Saves every input and answer as versioned data |
+| Is gone when the bill is due | Reruns a backfill over the stored data, as often as you need |
+
+keeb: *"its not vibes based calculation… its actual calculation!"* Let the agent write the
+integration, then let swamp, not the agent, run the numbers.
+
+</v-click>
+
+<!--
+Misconception: if an agent touches billing, the numbers are only as good as the agent's guess.
+The agent writes code once; the calculation then runs as ordinary code, with its inputs and
+results kept as data you can check.
+
+Source: swamp Discord #discussion, 2026-12-03, 1:51 PM. keeb: "today i am thankful for AI and
+swamp. i am integrating our tax provider to stripe so we can pay appriate taxes in various states
+whenever we handle a subscription", "and doing that before swamp would have been an absolute pain
+in the ass", "with ai and swamp its like.. fully tested end to end with an implementation in less
+than an hour", "and swamp makes it better! because its not vibes based calculation", "its actual
+calculation!". beddari, who also works on billing: "apart from the fact that the human in the
+loop always need to start over, but I can backfill swamp data from 01.01.2026 a lot of times
+haha". keeb: "backfilling and keeping it all as swamp data is so good for speed. pair that shit
+with haiku and your mind is blown."
+
+keeb's code isn't public: the table is how swamp's parts fit this job (see "What does
+'deterministic' promise?"), not a description of keeb's implementation.
 -->
 
 ---
