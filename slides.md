@@ -7792,6 +7792,159 @@ sizing guidance; Stack72: "we will provide that". Federation is still slice 1 (s
 
 ---
 hideInToc: true
+routeAlias: ops-serve-lifecycle
+class: compact-table
+---
+
+# Who runs each team's serve?
+
+John Watson runs swamp's own platform: several serves, hundreds of workers, tens of thousands of
+webhooks and workflows a day (talk, 4 Dec). Guess first: does each team set up its own serve?
+
+<v-click>
+
+<img src="/images/john-serve-create-2026-12.png" class="rounded border border-gray-600 mx-auto" style="max-height: 120px" alt="John's diagram: Define (PR + merge), Create (VM + endpoint), Connect (runtime vault), Configure (apply revision), Prove (self-test + handover)" />
+
+<div class="text-sm">
+
+No. One **ops** serve runs the `@swamp/serve-factory` extension, and its workflows do every step:
+
+| Step | Workflow | Proof before moving on |
+| --- | --- | --- |
+| Born | `serve-create`: project, network, VM, private HTTPS, its own vault | Guardrails, endpoint and a worker self-test |
+| Changed | `serve-configure`: applies the reviewed definition | `status.verified` must be true |
+| Checked | `serve-fleet-health`, every hour | Revision, TLS, vault, backups, workers, image drift |
+
+</div>
+
+John: *"Provisioning is the beginning."* Plan the workflow for every change, and for retirement,
+before the first team moves in.
+
+</v-click>
+
+<!--
+Misconception: a serve is a server you install once. John's deck treats it as a lifecycle that a
+central ops serve owns from creation to retirement; teams only use what they are given.
+
+Source: John Watson, "Operating Swamp Serve" (Platform Swamp field guide), presented live in the
+swamp Discord 2026-12-04, not recorded. Slides: swamp-club.com/campaign/operating-swamp-serve.
+A local copy, text and screenshots: ~/Desktop/swampclub/discussion/2026-12/2026-12-04/operating-swamp-serve.
+John's event post: "A guided tour of how we manage multiple swamp serves, hundreds of connected
+fleet workers and tens thousands of webhooks/workflows per day".
+
+Deck facts used here:
+- "Provisioning a serve": Define (PR + merge) → Create (VM + endpoint) → Connect (runtime vault) →
+  Configure (apply revision) → Prove (self-test + handover). "The declaration: project, runtime,
+  version, users, grants, extensions and pool." "The runtime: golden VM + persistent data disk +
+  private HTTPS endpoint."
+- "Inside the serve-create workflow": render the definition, assert the runtime, ensure the serve's
+  own 1Password runtime vault, project APIs/subnet/trusted-image policy, provision, private HTTPS,
+  IAM guardrails "verify them, and assert the result", certificate/endpoint/revision checks, then
+  serve-selftest "to exercise both worker backends before handover".
+- "How serve-configure applies a change": render → check → deliver_config → verify → "status.verified
+  must be true".
+- serve.yaml on ops: a trigger '@swamp/serve-factory/serve-fleet-health' with schedule 17 * * * *
+  for serves [crm, business]. "Checking a serve's health": declared state, reachability, access,
+  recovery (backups + deletion protection), execution (workers + self-test), image currency.
+- "Cradle to Grave Planning": "Provisioning is the beginning. Capacity, software, access and
+  workloads change"; "every change needs an owner, an execution path and evidence of the outcome."
+- The examples are swamp's own serves: CRM (sales) and Business (founders), each in its own GCP
+  project, network, VM and vault.
+
+@swamp/serve-factory is the swamp team's private extension, not on the public registry. The
+pattern is what transfers: one serve whose workflows create, change and check the others.
+-->
+
+---
+hideInToc: true
+routeAlias: ops-no-direct-edits
+---
+
+# Can an admin edit a workflow on the ops serve?
+
+The ops serve creates and changes every other serve. Guess first.
+
+<v-click>
+
+<img src="/images/john-no-direct-edits-2026-12.png" class="rounded border border-gray-600 w-full" alt="John's diagram: a person or bot, including human admins, tries a definition write and the no-direct-edits policy denies it; the normal path is git and review, then the release pipeline, then the ops maintainer" />
+
+**No.** A deny grant, `no-direct-edits`, blocks writes to workflow, behavior and vault definitions,
+and pausing schedules, for named people and bots. In swamp a matching deny beats every allow, admin
+included. Changes go through git and review, ship as versioned extensions, and a deploy bot
+installs them.
+
+</v-click>
+
+<!--
+Misconception: admin means you can change anything. On swamp's ops serve admins can run the
+reviewed workflows but cannot change them in place, so every live definition has a commit, a
+review and a version you can roll back to.
+
+Source: John Watson, "Operating Swamp Serve", 2026-12-04, slide "Definitions cannot be edited
+directly on ops": "The no-direct-edits policy denies definition writes for listed people and service
+principals, including human admins." Blocked: "Creating, editing or deleting workflow/model
+definitions; vault-definition changes; pausing schedules." "Workflows and code ship in versioned
+extensions. Model and vault definitions use their git release pipelines." Why: "Source and version
+history make deployments reproducible and help identify or restore a known-good revision."
+Takeaway: "Run approved workflows on ops. Change their definitions in git and release them through
+the maintainer."
+
+Slide "From a branch to an authorized deployment": publishing uses one credential
+(platform-extension-publish-api-key) and installing on ops another (platform-extension-deploy,
+loaded from 1Password in a CI job that runs only after merge). "Writing the change, publishing the
+package and installing it on ops are separate permissions."
+
+Deny semantics, swamp source design/enablers/access-control.md (20261216): "a matching deny wins and
+the request is rejected"; a principal with admin on access:* "cannot lift a deny" that names it.
+A deny binds only the subjects it names: there is no wildcard deny.
+-->
+
+---
+hideInToc: true
+routeAlias: ops-merge-semantics
+---
+
+# A platform PR merges. What changes right away?
+
+Guess first: does every team's serve pick up the change?
+
+<v-click>
+
+<img src="/images/john-merge-semantics-2026-12.png" class="rounded border border-gray-600 mx-auto" style="max-height: 255px" alt="John's diagram: a merge to main fans out by changed paths to four release workflows: ops vaults, extensions, ops config and ops models" />
+
+<div class="text-sm">
+
+Only **ops** changes. The changed paths pick which of four release jobs run (one PR can start
+several): vault definitions, extensions (publish, pull, reload), `serve.yaml` and grants (reload,
+or drain and restart), and behavior definitions. A team's serve moves to the new revision only when
+someone runs `serve-configure` for it.
+
+</div>
+
+</v-click>
+
+<!--
+Misconception: merging to main deploys everywhere. In John's setup a merge updates the management
+plane; each downstream serve adopts the change in its own, separate, verified run. So you can roll
+a change out to one team's serve first.
+
+Source: John Watson, "Operating Swamp Serve", 2026-12-04, slide "What happens when a PR merges":
+"A merge produces a push to main. Changed file paths select four independent release workflows; one
+PR can trigger several branches." Paths: ops/vaults/** (vault definitions applied to ops; "secret
+values remain in 1Password. Removed files are reported as drift, not deleted"); extensions.json +
+manifests ("Bumped private packages publish to swamp-club; declared versions are pulled onto ops
+using the deployment token, then reloaded and verified"); serve.yaml, serve.env, grants
+("Reloadable settings reload; other changes drain runs and restart Serve"); ops/models/** ("Model
+desired state is applied to ops and read back. This does not execute model methods or configure
+downstream serves"). Takeaway: "These Actions update ops independently. A downstream serve adopts
+its declared revision through a separate serve-configure run."
+
+"ops/models/" is their folder name; the deck says behavior. The drain-and-restart is the same
+drain as "Does restarting the server fail a run?" earlier.
+-->
+
+---
+hideInToc: true
 routeAlias: hard-to-undo
 class: compact-table
 ---
